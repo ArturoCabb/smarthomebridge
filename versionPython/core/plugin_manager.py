@@ -3,7 +3,7 @@ import importlib
 import inspect
 from pathlib import Path
 from typing import Dict, List, Optional
-from plugins.base_plugin import BasePlugin
+from versionPython.plugins.base_plugin import BasePlugin
 
 
 class PluginManager:

@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"name": "Matter",
+			"path": "./matterOption",
+		},
+		{
+			"name": "PyHap",
+			"path": "./versionPython"
+		}
+	],
+	"settings": {
+		"files.exclude": {
+			"**/__pycache__": true,
+			"**/.pytest_cache": true,
+			"**/.gradle": true,
+			"**/build": true
+		},
+	}
+}

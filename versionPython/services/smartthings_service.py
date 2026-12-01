@@ -11,7 +11,7 @@ from uuid import uuid4
 import os
 import logging
 from typing import Dict
-from config import SmartThingsConfig
+from versionPython.config import SmartThingsConfig
 
 logger = logging.getLogger(__name__)
 

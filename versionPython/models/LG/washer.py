@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field, asdict
 from typing import Optional, Dict, Any, List
 
-from models.LG.base import LGDevice, LGDeviceProfile, LGDeviceState
+from versionPython.models.LG.base import LGDevice, LGDeviceProfile, LGDeviceState
 
 
 # ============================================================================

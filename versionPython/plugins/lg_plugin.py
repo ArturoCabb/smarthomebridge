@@ -1,9 +1,9 @@
 from asyncio.log import logger
 from typing import Any, Dict, List
-from brandconnectors.lg_client import LGThinQClient
-from models.LG.washer import LGwasher, WasherState
-from plugins.base_plugin import BasePlugin
-from config import LGClientConfig
+from versionPython.brandconnectors.lg_client import LGThinQClient
+from versionPython.models.LG.washer import LGwasher, WasherState
+from versionPython.plugins.base_plugin import BasePlugin
+from versionPython.config import LGClientConfig
 
 
 class LGPlugin(BasePlugin):

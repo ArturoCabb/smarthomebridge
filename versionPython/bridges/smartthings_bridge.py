@@ -3,9 +3,9 @@ SMARTTHINGS Bridge - Traduce entre DeviceManager y SMARTTHINGS Service
 """
 import logging
 from typing import Dict
-from core.device_manager import DeviceManager, DeviceState
-from services.smartthings_service import SmartThingsService
-from bridges.smartthings.LGWasherAccessory import LGWasherAccessory
+from versionPython.core.device_manager import DeviceManager, DeviceState
+from versionPython.services.smartthings_service import SmartThingsService
+from versionPython.bridges.smartthings.LGWasherAccessory import LGWasherAccessory
 from json import loads
 
 logger = logging.getLogger(__name__)

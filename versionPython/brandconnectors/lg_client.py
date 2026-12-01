@@ -2,7 +2,7 @@ import requests
 import logging
 from typing import List, Optional, Dict, Any
 
-from brandconnectors.base_client import BaseClient
+from versionPython.brandconnectors.base_client import BaseClient
 
 logger = logging.getLogger(__name__)
 

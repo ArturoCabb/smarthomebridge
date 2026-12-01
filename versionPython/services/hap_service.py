@@ -6,7 +6,7 @@ from typing import Dict
 from pyhap.accessory import Bridge
 from pyhap.accessory_driver import AccessoryDriver
 from zeroconf import InterfaceChoice
-from config import HAPConfig
+from versionPython.config import HAPConfig
 
 logger = logging.getLogger(__name__)
 

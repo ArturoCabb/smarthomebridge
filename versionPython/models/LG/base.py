@@ -1,4 +1,4 @@
-from models.base import BaseDevice, BaseDeviceProfile, BaseDeviceState
+from versionPython.models.base import BaseDevice, BaseDeviceProfile, BaseDeviceState
 
 
 class LGDeviceProfile(BaseDeviceProfile):

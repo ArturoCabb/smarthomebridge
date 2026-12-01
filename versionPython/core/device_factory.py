@@ -1,5 +1,5 @@
-from core.plugin_manager import PluginManager
-from models.base import BaseDevice
+from versionPython.core.plugin_manager import PluginManager
+from versionPython.models.base import BaseDevice
 
 
 class DeviceFactory:

@@ -1,7 +1,7 @@
 from pyhap.accessory import Accessory
 from pyhap.const import CATEGORY_OTHER
 import requests
-from config import TelegramConfig
+from versionPython.config import TelegramConfig
 
 class LGWasherAccessory(Accessory):
     """Accessory to turn on/off the LG Washer."""

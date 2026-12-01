@@ -1,11 +1,11 @@
 from asyncio.log import logger
 import threading
-from core.plugin_manager import PluginManager
-from core.device_manager import DeviceManager
-from services.hap_service import HAPService
-from services.smartthings_service import SmartThingsService
-from bridges.hap_bridge import HAPBridge
-from bridges.smartthings_bridge import SmartThingsBridge
+from versionPython.core.plugin_manager import PluginManager
+from versionPython.core.device_manager import DeviceManager
+from versionPython.services.hap_service import HAPService
+from versionPython.services.smartthings_service import SmartThingsService
+from versionPython.bridges.hap_bridge import HAPBridge
+from versionPython.bridges.smartthings_bridge import SmartThingsBridge
 
 class AppManager:
     """Gestor principal de la aplicación"""

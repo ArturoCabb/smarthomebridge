@@ -3,9 +3,9 @@ HAP Bridge - Traduce entre DeviceManager y HAP Service
 """
 import logging
 from typing import Dict
-from bridges.homekit.LGWasherAccessory import LGWasherAccessory
-from core.device_manager import DeviceManager, DeviceState
-from services.hap_service import HAPService
+from versionPython.bridges.homekit.LGWasherAccessory import LGWasherAccessory
+from versionPython.core.device_manager import DeviceManager, DeviceState
+from versionPython.services.hap_service import HAPService
 
 logger = logging.getLogger(__name__)
 

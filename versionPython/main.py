@@ -4,7 +4,7 @@ Punto de entrada principal de Homebridge HAP
 """
 import logging
 import sys
-from core.app_manager import AppManager
+from versionPython.core.app_manager import AppManager
 
 # Configurar logging
 logging.basicConfig(
