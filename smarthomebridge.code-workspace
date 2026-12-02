@@ -23,12 +23,10 @@
 		"configurations": [
 			{
 				"name": "Node: Ejecutar Matter runtime",
-				"type": "node",
+				"type": "node-terminal",
 				"request": "launch",
-				"runtimeExecutable": "pnpm",
-				"runtimeArgs": ["run", "dev"],
+				"command": "pnpm run dev",
 				"envFile": "${workspaceFolder:Matter}/.test.env",
-				"console": "integratedTerminal",
 				"cwd": "${workspaceFolder:Matter}",
 			}
 		],
@@ -44,6 +42,10 @@
 				"args": [],
 				"options": {
 					"cwd": "${workspaceFolder:Matter}",
+					"shell": {
+						"executable": "/usr/bin/bash",
+						"args": ["-i", "-c"]
+					},
 					"env": {
 						"envFile": "${workspaceFolder:Matter}/.test.env"
 					}
