@@ -1,0 +1,31 @@
+// Copia este archivo como config.h y ajusta los valores. config.h NO debe subirse a git.
+#pragma once
+
+#define WIFI_SSID        "tu_wifi"
+#define WIFI_PASSWORD    "tu_password"
+
+// IP de la Raspberry Pi donde corre Mosquitto
+#define MQTT_HOST        "192.168.1.50"
+#define MQTT_PORT        1883
+#define MQTT_USER        ""   // vacio si Mosquitto es anonimo
+#define MQTT_PASSWORD    ""
+
+// Debe coincidir con BASE_TOPIC del bridge (por defecto "matterlink")
+#define BASE_TOPIC       "matterlink"
+
+// IDs unicos por dispositivo: solo letras, numeros, _ y -
+#define LIGHT_ID         "foco_sala"
+#define LIGHT_NAME       "Foco sala"
+#define TEMP_ID          "temp_sala"
+#define TEMP_NAME        "Temperatura sala"
+
+// Valvula de riego (electrovalvula con modulo rele)
+#define VALVE_ID         "riego_jardin"
+#define VALVE_NAME       "Riego jardin"
+#define VALVE_PIN        26
+#define VALVE_ACTIVE_LOW true   // la mayoria de modulos rele de 1-2 canales se activan con LOW
+// Tope de seguridad: si la orden no trae duracion, o pide mas que esto, la valvula se cierra a los N segundos.
+#define VALVE_MAX_SECONDS 3600
+
+// Pin del LED/MOSFET que se regula por PWM (en la mayoria de ESP32 DevKit, GPIO 2 es el LED integrado)
+#define LIGHT_PIN        2

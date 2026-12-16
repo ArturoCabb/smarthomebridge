@@ -5,8 +5,9 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "tsc --watch"
+    "watch": "tsc --watch",
+    "start": "node --enable-source-maps --env-file=.test.env dist/index.js",
+    "dev": "tsc && node --enable-source-maps --env-file=.test.env dist/index.js"
   },
   "keywords": [],
   "type": "module",

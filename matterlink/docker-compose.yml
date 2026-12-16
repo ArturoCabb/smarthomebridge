@@ -1,0 +1,27 @@
+# network_mode: host es necesario: Matter anuncia por mDNS (multicast) y eso no
+# funciona detras de la red bridge de Docker. En Raspberry Pi / Linux funciona tal cual.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    network_mode: host
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    restart: unless-stopped
+
+  bridge:
+    build: ./bridge
+    network_mode: host
+    depends_on: [mosquitto]
+    environment:
+      MQTT_URL: mqtt://localhost:1883
+      BASE_TOPIC: matterlink
+      PASSCODE: "20202021"      # solo pruebas; el QR se imprime en el log al arrancar
+      DISCRIMINATOR: "3840"
+    volumes:
+      - matter-data:/data       # guarda fabrics y endpoints; si lo borras hay que re-emparejar
+    restart: unless-stopped
+
+volumes:
+  mosquitto-data:
+  matter-data:
