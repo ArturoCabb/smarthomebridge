@@ -1,23 +1,16 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
+import { createDevices } from "./devices/catalog.js";
 /**
- * Bridge mínimo de Matter: solo crea el nodo + el endpoint Aggregator (puente) vacío,
- * para poder vincularlo desde Apple Home. Los dispositivos se agregarán después.
+ * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
+ * los dispositivos definidos en devices/catalog.ts.
  */
 const { deviceName, vendorName, passcode, discriminator, vendorId, productName, productId, port, uniqueId } = await getConfiguration();
 const server = await ServerNode.create({
-    id: "matterlink",
-    network: {
-        port,
-    },
-    commissioning: {
-        passcode,
-        discriminator,
-    },
-    productDescription: {
-        name: deviceName,
-        deviceType: AggregatorEndpoint.deviceType,
-    },
+    id: "myMatterLink",
+    network: { port, },
+    commissioning: { passcode, discriminator, },
+    productDescription: { name: deviceName, deviceType: AggregatorEndpoint.deviceType, },
     basicInformation: {
         vendorName,
         vendorId: VendorId(vendorId),
@@ -30,9 +23,13 @@ const server = await ServerNode.create({
     },
 });
 // El endpoint Aggregator es lo que convierte al nodo en un "puente" (bridge).
-// Los dispositivos puenteados se agregarán como hijos de este endpoint más adelante.
+// Los dispositivos puenteados se agregan como hijos de este endpoint.
 const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
+const devices = createDevices();
+for (const device of devices) {
+    await device.addTo(aggregator);
+}
 server.lifecycle.online.on(() => {
     if (!server.lifecycle.isCommissioned) {
         const { qrPairingCode, manualPairingCode } = server.state.commissioning.pairingCodes;
@@ -58,7 +55,7 @@ async function getConfiguration() {
     console.log('Usa "--storage-path=NOMBRE" para otro almacenamiento, o "--storage-clear" para empezar limpio.');
     const storageManager = await storageService.open("device");
     const deviceStorage = storageManager.createContext("data");
-    const deviceName = "Matter Arturo's home bridge";
+    const deviceName = environment.vars.string("devicename") ?? (await deviceStorage.get("devicename", "Matter Arturo's home bridge"));
     const vendorName = "arturocabb";
     const productName = "SmartHome Bridge";
     const passcode = environment.vars.number("passcode") ?? (await deviceStorage.get("passcode", 20202021));
