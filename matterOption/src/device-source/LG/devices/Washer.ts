@@ -1,4 +1,4 @@
-import { ILGDevice } from "./ILGDevice.js";
+import { ILGDevice } from "../ILGDevice.js";
 
 export class Washer<T> implements ILGDevice<T> {
     device_name;
@@ -8,9 +8,9 @@ export class Washer<T> implements ILGDevice<T> {
     device_type = "Washer";
 
     constructor(device_name: string, model: string, device_id: string) {
-        this.device_name = device_name
-        this.model = model
-        this.device_id = device_id
+        this.device_name = device_name;
+        this.model = model;
+        this.device_id = device_id;
     }
 
     getState(): Promise<void> {
