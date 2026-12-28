@@ -1,7 +1,8 @@
-export interface IComunication<T> {
+export interface IComunication {
     connect(): Promise<void>;
-    getSchema(): Promise<string>;
-    getDeviceState(): Promise<string>;
-    sendCommand(): Promise<string>;
-    getDevicesList(): Promise<Array<T>>;
+    getSchema(deviceId: string): Promise<unknown>;
+    getDeviceState(deviceId: string): Promise<unknown>;
+    getEnergyUsage(deviceId: string): Promise<unknown>
+    sendCommand(command: unknown): Promise<void>;
+    getDevicesList(): Promise<unknown>;
 }

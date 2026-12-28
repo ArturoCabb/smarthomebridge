@@ -5,8 +5,6 @@ export class LGComunication {
     meessageId;
     clientId;
     header;
-    https = require('follow-redirects').https;
-    fs = require('fs');
     /**
      * Crea la conexión con LG ThinQ pasando el token
      * la url de acuerdo al país de origen,
@@ -23,7 +21,7 @@ export class LGComunication {
         this.header = {
             'Authorization': 'Bearer ' + this.accessToken,
             'x-message-id': this.meessageId,
-            'x-country': country,
+            'x-country': this.country,
             'x-client-id': this.clientId,
             'x-api-key': 'v6GFvkweNo7DK7yD3ylIZ9w52aKBU0eJ7wLXkSR3'
         };
@@ -31,31 +29,44 @@ export class LGComunication {
     connect() {
         throw new Error("El método no está implementado.");
     }
-    getSchema() {
+    getSchema(deviceId) {
         throw new Error("El método no está implementado.");
     }
-    getDeviceState() {
-        throw new Error("El método no está implementado.");
-    }
-    sendCommand() {
-        throw new Error("El método no está implementado.");
-    }
-    getDevicesList() {
-        const options = this.header;
-        var req = this.https.request(options, function (res) {
-            var chunks = [];
-            res.on("data", function (chunk) {
-                chunks.push(chunk);
-            });
-            res.on("end", function (chunk) {
-                var body = Buffer.concat(chunks);
-                console.log(body.toString());
-            });
-            res.on("error", function (error) {
-                console.error(error);
-            });
+    async getDeviceState(deviceId) {
+        const response = await fetch(`${this.baseUrl}/devices/${deviceId}/state`, {
+            method: 'GET',
+            headers: this.header,
+            signal: AbortSignal.timeout(15000)
         });
-        req.end();
+        if (!response.ok) {
+            throw new Error(`Error HTTP al consultar disspositivos ${await response.text()}`);
+        }
+        const data = await response.json();
+        if (!Array.isArray(data?.response)) {
+            throw new Error("Respuesta inválida del servidor LG");
+        }
+        return data;
+    }
+    getEnergyUsage(deviceId) {
+        throw new Error("El método no está implementado.");
+    }
+    sendCommand(command) {
+        throw new Error("El método no está implementado.");
+    }
+    async getDevicesList() {
+        const response = await fetch(`${this.baseUrl}/devices`, {
+            method: 'GET',
+            headers: this.header,
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+            throw new Error(`Error HTTP al consultar disspositivos ${await response.text()}`);
+        }
+        const data = await response.json();
+        if (!Array.isArray(data?.response)) {
+            throw new Error("Respuesta inválida del servidor LG");
+        }
+        return data;
     }
 }
 //# sourceMappingURL=LGComunication.js.map
