@@ -1,3 +1,3 @@
-import { IDeviceSkelet } from "../IDeviceSkeleton.js";
+import { IDeviceSkeleton } from "../IDeviceSkeleton.js";
 
-export interface ILGDevice extends IDeviceSkelet {}
+export interface ILGDevice extends IDeviceSkeleton {}

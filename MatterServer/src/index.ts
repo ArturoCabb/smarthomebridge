@@ -1,9 +1,10 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
 import { LGComunication, LGDeviceResponse } from "./device-source/LG/LGComunication.js";
-import { Washer } from "./device-source/LG/devices/Washer.js";
-import { IDeviceSkelet } from "./device-source/IDeviceSkeleton.js";
+import { Washer, WasherOperation } from "./device-source/LG/devices/Washer.js";
+import { IDeviceSkeleton } from "./device-source/IDeviceSkeleton.js";
 import { WasherLGMatter } from "./devices/WasherLGDevice.js";
+import { DeviceSocket } from "./socket/DeviceSocket.js";
 
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
@@ -34,7 +35,7 @@ const server = await ServerNode.create({
 // Los dispositivos puenteados se agregan como hijos de este endpoint.
 const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
-var devicesList: IDeviceSkelet[] = []
+var devicesList: IDeviceSkeleton[] = []
 
 var com = new LGComunication(
     process.env.LG_URL ?? "https://api-aic.lgthinq.com",
@@ -44,19 +45,26 @@ var com = new LGComunication(
     process.env.LG_USER ?? "homebridge-matter-1",
 )
 var lgDevice = await com.getDevicesList() as LGDeviceResponse;
+
 for (const d of lgDevice.response) {
     if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
-        var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId)
-        washer.update(await com.getDeviceState(washer.device_id))
-        devicesList.push(washer)
+        var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId);
+        washer.update(await com.getDeviceState(washer.device_id));
+        devicesList.push(washer);
     }
 }
 
+const socket = new DeviceSocket(8000);
+
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
-        const washerMatter = new WasherLGMatter(dev, com);
+        const washerMatter = new WasherLGMatter(dev, com, socket);
         await washerMatter.addTo(aggregator);
         await washerMatter.startPolling();
+        socket.register({
+            device: dev,
+            execute: command => washerMatter.execute(command as WasherOperation),
+        });
     }
 }
 

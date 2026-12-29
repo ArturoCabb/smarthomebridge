@@ -1,4 +1,4 @@
-export interface IDeviceSkelet {
+export interface IDeviceSkeleton {
     device_id: string;
     device_name: string;
     model: string;

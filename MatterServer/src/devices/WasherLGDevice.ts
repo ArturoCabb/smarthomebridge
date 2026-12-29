@@ -9,6 +9,8 @@ import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
 import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
 
+import type { DeviceSocket } from "../socket/DeviceSocket.js"
+
 import { LGComunication } from "../device-source/LG/LGComunication.js"
 import type { Washer, WasherOperation } from "../device-source/LG/devices/Washer.js";
 import { BridgedDevice } from "./BridgedDevice.js";
@@ -36,7 +38,7 @@ export class WasherLGMatter extends BridgedDevice {
     private readonly rinsing = motionSensor("rinsing");
     private readonly spinning = motionSensor("spinning");
 
-    constructor(private readonly washer: Washer, private readonly com: LGComunication) {
+    constructor(private readonly washer: Washer, private readonly com: LGComunication, private readonly socket: DeviceSocket) {
         // el id de LG es demasiado largo para Matter: usamos un hash corto y estable
         const id = washer.device_id.slice(0, 24);
         super({ id, name: washer.device_name.slice(0, 32) });
@@ -56,6 +58,10 @@ export class WasherLGMatter extends BridgedDevice {
         await this.addButton("off", "POWER_OFF");
         await this.endpoint.add(this.rinsing);
         await this.endpoint.add(this.spinning);
+        await this.endpoint.add(this.delay);
+        this.delay.events.onOff.onOff$Changed.on(() => this.readDelay());
+        this.delay.events.levelControl.currentLevel$Changed.on(() => this.readDelay());
+        this.readDelay();   // recupera el valor guardado tras reiniciar
     }
 
     protected bind() { }   // por ahora solo informa
@@ -82,12 +88,9 @@ export class WasherLGMatter extends BridgedDevice {
                 measuredValue: online ? Math.min(32767, (running ? remainingMinutes : 0) * 100) : null
             },
         })
-        await this.endpoint.add(this.delay);
-        this.delay.events.onOff.onOff$Changed.on(() => this.readDelay());
-        this.delay.events.levelControl.currentLevel$Changed.on(() => this.readDelay());
-        this.readDelay();   // recupera el valor guardado tras reiniciar
         await this.rinsing.set({ occupancySensing: { occupancy: { occupied: this.washer.runState === "RINSING" } } });
         await this.spinning.set({ occupancySensing: { occupancy: { occupied: this.washer.runState === "SPINNING" } } });
+        this.socket.broadcast(this.washer);
     }
 
     private async addButton(id: string, operation: WasherOperation) {
@@ -97,13 +100,18 @@ export class WasherLGMatter extends BridgedDevice {
 
         button.events.onOff.onOff$Changed.on(on => {
             if (!on) return;
-            void this.execute(operation).finally(() =>
-                setTimeout(() => void button.set({ onOff: { onOff: false } }), 1000));
+            void this.execute(operation)
+                .catch(() => { })
+                .finally(() =>
+                    setTimeout(() => void button.set({ onOff: { onOff: false } }), 1000));
         });
     }
 
-    private async execute(operation: WasherOperation) {
+    async execute(operation: WasherOperation) {
         try {
+            if (!["START", "STOP", "POWER_OFF"].includes(operation)) {
+                throw new Error(`Orden no válida: ${operation}`);
+            }
             this.washer.update(await this.com.getDeviceState(this.washer.device_id));
             for (const command of this.washer.operationCommand(operation)) {
                 await this.com.sendCommand(this.washer.device_id, command);
@@ -111,17 +119,18 @@ export class WasherLGMatter extends BridgedDevice {
             console.log(`Orden enviada: ${operation}`);
         } catch (error) {
             console.error(`No se pudo ejecutar ${operation}:`, error);
+            throw error;
         }
     }
 
     private readDelay() {
         const { onOff, levelControl } = this.delay.state;
-        const percent = Math.round(((levelControl.currentLevel ?? 1) * 100) / 254)
+        const percent = Math.round(((levelControl.currentLevel ?? 1) * 100) / 254);
         const hours = onOff.onOff ? Math.min(19, percent) : 0;
         this.washer.delayStartCommand(hours);
         console.log(`Retraso elegido: ${hours} h`);
         if (percent > 19) {
-            setImmediate(() => void this.delay.set({ levelControl: { currentLevel: Math.round(19 * 254) / 100 } }));
+            setImmediate(() => void this.delay.set({ levelControl: { currentLevel: Math.round(19 * 254 / 100) } }));
         }
     }
 }
