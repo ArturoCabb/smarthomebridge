@@ -3,6 +3,7 @@ import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
 import { LGComunication } from "./device-source/LG/LGComunication.js";
 import { Washer } from "./device-source/LG/devices/Washer.js";
 import { WasherLGMatter } from "./devices/WasherLGDevice.js";
+import { DeviceSocket } from "./socket/DeviceSocket.js";
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
  * los dispositivos definidos en devices/catalog.ts.
@@ -38,11 +39,16 @@ for (const d of lgDevice.response) {
         devicesList.push(washer);
     }
 }
+const socket = new DeviceSocket(8000);
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
-        const washerMatter = new WasherLGMatter(dev, com);
+        const washerMatter = new WasherLGMatter(dev, com, socket);
         await washerMatter.addTo(aggregator);
         await washerMatter.startPolling();
+        socket.register({
+            device: dev,
+            execute: command => washerMatter.execute(command),
+        });
     }
 }
 server.lifecycle.online.on(() => {
