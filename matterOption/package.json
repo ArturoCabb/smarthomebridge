@@ -1,0 +1,22 @@
+{
+  "name": "matteroption",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "start": "node --enable-source-maps --env-file=.test.env dist/index.js",
+    "dev": "tsc && node --enable-source-maps --env-file=.test.env dist/index.js"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@matter/main": "^0.17.9"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,69 @@
+{
+	"folders": [
+		{
+			"name": "Matter",
+			"path": "./matterOption",
+		},
+	],
+	"settings": {
+		"files.exclude": {
+			"**/__pycache__": true,
+			"**/.pytest_cache": true,
+			"**/.gradle": true,
+			"**/build": true,
+			"**/node_modules": false
+		},
+		"js/ts.tsdk.path": "matterOption/node_modules/typescript",
+	},
+	"launch": {
+		"version": "0.2.0",
+		"configurations": [
+			{
+				"name": "Node: Ejecutar Matter runtime",
+				"type": "node",
+				"request": "launch",
+				"program": "${workspaceFolder:Matter}/dist/index.js",
+				"cwd": "${workspaceFolder:Matter}",
+				"envFile": "${workspaceFolder:Matter}/.test.env",
+				"preLaunchTask": "Compilar Matter",
+				"sourceMaps": true,
+				"outFiles": ["${workspaceFolder:Matter}/dist/**/*.js"],
+				"console": "integratedTerminal"
+			}
+		],
+		"compounds": []
+	},
+	"tasks": {
+		"version": "2.0.0",
+		"tasks": [
+			{
+				"label": "Compilar Matter",
+				"type": "shell",
+				"command": "pnpm run build",
+				"options": {
+					"cwd": "${workspaceFolder:Matter}"
+				},
+				"problemMatcher": ["$tsc"],
+				"group": "build"
+			},
+			{
+				"label": "Ejecutar Matter runtime",
+				"type": "shell",
+				"command": "pnpm run dev",
+				"options": {
+					"cwd": "${workspaceFolder:Matter}"
+				},
+				"problemMatcher": ["$tsc"],
+				"presentation": {
+					"reveal": "always",
+					"panel": "dedicated",
+					"clear": true
+				},
+				"group": {
+					"kind": "test",
+					"isDefault": true
+				}
+			}
+		]
+	}
+}

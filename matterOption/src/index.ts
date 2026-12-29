@@ -1,0 +1,118 @@
+import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
+import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
+import { LGComunication, LGDeviceResponse } from "./device-source/LG/LGComunication.js";
+import { Washer } from "./device-source/LG/devices/Washer.js";
+import { IDeviceSkelet } from "./device-source/IDeviceSkeleton.js";
+import { WasherLGMatter } from "./devices/WasherLGDevice.js";
+
+/**
+ * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
+ * los dispositivos definidos en devices/catalog.ts.
+ */
+
+const { deviceName, vendorName, passcode, discriminator, vendorId, productName, productId, port, uniqueId } =
+    await getConfiguration();
+
+const server = await ServerNode.create({
+    id: "myMatterLink",
+    network: { port, },
+    commissioning: { passcode, discriminator, },
+    productDescription: { name: deviceName, deviceType: AggregatorEndpoint.deviceType, },
+    basicInformation: {
+        vendorName,
+        vendorId: VendorId(vendorId),
+        nodeLabel: productName,
+        productName,
+        productLabel: productName,
+        productId,
+        serialNumber: `matterjs-${uniqueId}`,
+        uniqueId,
+    },
+});
+
+// El endpoint Aggregator es lo que convierte al nodo en un "puente" (bridge).
+// Los dispositivos puenteados se agregan como hijos de este endpoint.
+const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
+await server.add(aggregator);
+var devicesList: IDeviceSkelet[] = []
+
+var com = new LGComunication(
+    process.env.LG_URL ?? "https://api-aic.lgthinq.com",
+    "MX",
+    process.env.LG_TOKEN ?? "Falta LG_TOKEN",
+    "XawCXQRoT0unkLyNszc3aw",
+    process.env.LG_USER ?? "homebridge-matter-1",
+)
+var lgDevice = await com.getDevicesList() as LGDeviceResponse;
+for (const d of lgDevice.response) {
+    if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
+        var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId)
+        washer.update(await com.getDeviceState(washer.device_id))
+        devicesList.push(washer)
+    }
+}
+
+for (const dev of devicesList) {
+    if (dev instanceof Washer) {
+        const washerMatter = new WasherLGMatter(dev, com);
+        await washerMatter.addTo(aggregator);
+        await washerMatter.startPolling();
+    }
+}
+
+server.lifecycle.online.on(() => {
+    if (!server.lifecycle.isCommissioned) {
+        const { qrPairingCode, manualPairingCode } = server.state.commissioning.pairingCodes;
+        console.log("\n================ VINCULAR CON APPLE HOME ================");
+        console.log(`Código QR:     ${qrPairingCode}  (el QR en ASCII lo imprime matter.js en el log)`);
+        console.log(`Código manual: ${manualPairingCode}`);
+        console.log("==========================================================\n");
+    } else {
+        console.log("El puente ya está vinculado. Usa --storage-clear para empezar de cero.");
+    }
+});
+
+server.events.commissioning.commissioned.on(() => console.log("¡Puente vinculado correctamente!"));
+
+// run() arranca el nodo, lo anuncia por mDNS y se queda corriendo hasta que se detenga.
+await server.run();
+
+/*********************************************************************************************************
+ * Configuración
+ *********************************************************************************************************/
+
+async function getConfiguration() {
+    const environment = Environment.default;
+
+    const storageService = environment.get(StorageService);
+    console.log(`Storage location: ${storageService.location} (Directory)`);
+    console.log('Usa "--storage-path=NOMBRE" para otro almacenamiento, o "--storage-clear" para empezar limpio.');
+
+    const storageManager = await storageService.open("device");
+    const deviceStorage = storageManager.createContext("data");
+
+    const deviceName = environment.vars.string("devicename") ?? (await deviceStorage.get("devicename", "Matter Arturo's home bridge"));
+    const vendorName = "arturocabb";
+    const productName = "SmartHome Bridge";
+    const passcode = environment.vars.number("passcode") ?? (await deviceStorage.get("passcode", 20202021));
+    const discriminator = environment.vars.number("discriminator") ?? (await deviceStorage.get("discriminator", 3840));
+    // 0xFFF1 / 0x8000 son IDs de prueba: Apple Home los acepta mostrando "accesorio no certificado".
+    const vendorId = environment.vars.number("vendorid") ?? (await deviceStorage.get("vendorid", 0xfff1));
+    const productId = environment.vars.number("productid") ?? (await deviceStorage.get("productid", 0x8000));
+    const port = environment.vars.number("port") ?? 5540;
+    const uniqueId =
+        environment.vars.string("uniqueid") ?? (await deviceStorage.get("uniqueid", Time.nowMs.toString()));
+
+    // Guardar para mantener los mismos datos en cada reinicio
+    await deviceStorage.set({
+        passcode,
+        discriminator,
+        vendorid: vendorId,
+        productid: productId,
+        uniqueid: uniqueId,
+    });
+
+    await storageManager.close();
+
+    return { deviceName, vendorName, passcode, discriminator, vendorId, productName, productId, port, uniqueId };
+}

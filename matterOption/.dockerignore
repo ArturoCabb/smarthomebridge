@@ -1,0 +1,22 @@
+# secretos: nunca dentro de la imagen
+.env
+.env.*
+*.env
+**/*.env
+
+# se generan dentro del contenedor
+node_modules
+dist
+
+# almacenamiento local de matter
+.matter
+.matter-data
+
+# no hace falta para construir
+.git
+.vscode
+*.md
+*.log
+package-lock.json
+Dockerfile
+.dockerignore
