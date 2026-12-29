@@ -1,9 +1,9 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
-import { createDevices } from "./devices/catalog.js";
 import { LGComunication, LGDeviceResponse } from "./device-source/LG/LGComunication.js";
 import { Washer } from "./device-source/LG/devices/Washer.js";
 import { IDeviceSkelet } from "./device-source/IDeviceSkeleton.js";
+import { WasherLGMatter } from "./devices/WasherLGDevice.js";
 
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
@@ -34,16 +34,16 @@ const server = await ServerNode.create({
 // Los dispositivos puenteados se agregan como hijos de este endpoint.
 const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
+var devicesList: IDeviceSkelet[] = []
 
 var com = new LGComunication(
-    "https://api-aic.lgthinq.com",
+    process.env.LG_URL ?? "https://api-aic.lgthinq.com",
     "MX",
-    "thinqpat_feb0b6b925770f91e1201673d25a84655b55f718f95060a9b356",
+    process.env.LG_TOKEN ?? "Falta LG_TOKEN",
     "XawCXQRoT0unkLyNszc3aw",
-    "homebridge-matter-1",
+    process.env.LG_USER ?? "homebridge-matter-1",
 )
 var lgDevice = await com.getDevicesList() as LGDeviceResponse;
-var devicesList: IDeviceSkelet[] = []
 for (const d of lgDevice.response) {
     if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
         var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId)
@@ -51,13 +51,13 @@ for (const d of lgDevice.response) {
         devicesList.push(washer)
     }
 }
-console.dir(devicesList, { depth: null });
 
-//console.dir(lgDevice, {depth: null})
-
-const devices = createDevices();
-for (const device of devices) {
-    await device.addTo(aggregator);
+for (const dev of devicesList) {
+    if (dev instanceof Washer) {
+        const washerMatter = new WasherLGMatter(dev, com);
+        await washerMatter.addTo(aggregator);
+        await washerMatter.startPolling();
+    }
 }
 
 server.lifecycle.online.on(() => {

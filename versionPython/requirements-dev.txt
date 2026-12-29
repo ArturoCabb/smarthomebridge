@@ -1,8 +1,0 @@
--r requirements.txt
-flake8
-isort
-black
-ruff
-pytest
-pytest-cov
-pre-commit

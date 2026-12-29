@@ -5,17 +5,26 @@ export class Washer {
     brand = "LG";
     device_type = "Washer";
     location = "MAIN";
+    online = true;
     runState = "POWER_OFF";
     remoteControlEnabled = false;
     remainingMinutes = 0;
     totalMinutes = 0;
     cycleCount = 0;
+    hourToStart = 0;
     constructor(device_name, model, deviceId) {
         this.device_name = device_name;
         this.model = model;
         this.device_id = deviceId;
     }
     update(raw) {
+        const { error } = raw;
+        this.online = error?.code !== "1222";
+        if (!this.online) {
+            this.runState = "POWER_OFF";
+            this.remainingMinutes = 0;
+            return;
+        }
         const body = raw.response;
         const zones = Array.isArray(body) ? body : body ? [body] : [];
         const zone = zones.find(z => (z.location?.locationName ?? "MAIN") === this.location);
@@ -32,37 +41,30 @@ export class Washer {
         }
     }
     isRunning() {
-        return ["RUNNING", "RINSING", "SPINNING", "SOAKING", "DETECTING"].includes(this.runState);
+        return !["POWER_OFF"].includes(this.runState);
     }
-    operationCommand(input) {
-        if (typeof input !== "object" || input === null) {
-            throw new Error("El comando debe ser un objeto");
+    operationCommand(washerOperation) {
+        if (!this.online)
+            throw new Error("La lavadora está dessconectada");
+        this.assertRemoteControl();
+        const location = { locationName: this.location };
+        const commands = [];
+        if (washerOperation === "START" && this.hourToStart > 0) {
+            commands.push({ location, timer: { relativeHourToStart: this.hourToStart } });
         }
-        const { operation, delayHours } = input;
-        if (operation === undefined && delayHours === undefined) {
-            throw new Error("Indica operation, delayHours o ambos");
+        commands.push({ location, operation: { washerOperationMode: washerOperation } });
+        return commands;
+    }
+    delayStartCommand(hours) {
+        if (!Number.isInteger(hours) || hours < 0 || hours > 19) {
+            throw new Error("Las horas deben ser un entero entre 0 y 19");
         }
-        if (delayHours !== undefined) {
-            if (typeof delayHours !== "number" || !Number.isInteger(delayHours) || delayHours < 0 || delayHours > 19) {
-                throw new Error("delayHours debe ser un entero entre 0 y 19");
-            }
-            if (operation !== undefined && operation !== "START") {
-                throw new Error("El retardo solo tiene sentido con START");
-            }
-        }
+        this.hourToStart = hours;
+    }
+    assertRemoteControl() {
         if (!this.remoteControlEnabled) {
             throw new Error("Activa el control remoto en la lavadora");
         }
-        const location = { locationName: this.location };
-        const commands = [];
-        // primero el retardo y después la operación
-        if (delayHours !== undefined) {
-            commands.push({ location, timer: { relativeHourToStart: delayHours } });
-        }
-        if (operation !== undefined) {
-            commands.push({ location, operation: { washerOperationMode: operation } });
-        }
-        return commands;
     }
 }
 //# sourceMappingURL=Washer.js.map

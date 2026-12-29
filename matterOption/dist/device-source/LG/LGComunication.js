@@ -38,6 +38,22 @@ export class LGComunication {
             headers: this.header,
             signal: AbortSignal.timeout(15000)
         });
+        const data = await response.json();
+        if (data.error?.code === "1222")
+            return data;
+        if (!Array.isArray(data?.response)) {
+            throw new Error("Respuesta inválida del servidor LG");
+        }
+        return data;
+    }
+    async getEnergyUsage(deviceId) {
+        const response = await fetch(
+        //TODO: Terminar
+        `${this.baseUrl}/devices/energy/${deviceId}/usage?period=DAYLY`, {
+            method: 'GET',
+            headers: this.header,
+            signal: AbortSignal.timeout(15000)
+        });
         if (!response.ok) {
             throw new Error(`Error HTTP al consultar disspositivos ${await response.text()}`);
         }
@@ -47,11 +63,16 @@ export class LGComunication {
         }
         return data;
     }
-    getEnergyUsage(deviceId) {
-        throw new Error("El método no está implementado.");
-    }
-    sendCommand(command) {
-        throw new Error("El método no está implementado.");
+    async sendCommand(deviceId, command) {
+        const response = await fetch(`${this.baseUrl}/devices/${deviceId}/control`, {
+            method: 'POST',
+            headers: { ...this.header, "Content-Type": "application/json" },
+            body: JSON.stringify(command),
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+            throw new Error(`Error LG (HTTP ${response.status}): ${await response.text()}`);
+        }
     }
     async getDevicesList() {
         const response = await fetch(`${this.baseUrl}/devices`, {

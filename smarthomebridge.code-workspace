@@ -4,14 +4,6 @@
 			"name": "Matter",
 			"path": "./matterOption",
 		},
-		{
-			"name": "Version Claude",
-			"path": "./matterlink"
-		},
-		{
-			"name": "PyHap",
-			"path": "./versionPython"
-		}
 	],
 	"settings": {
 		"files.exclude": {

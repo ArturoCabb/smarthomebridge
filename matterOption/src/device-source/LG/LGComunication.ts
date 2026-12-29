@@ -54,9 +54,32 @@ export class LGComunication implements IComunication {
         throw new Error("El método no está implementado.");
     }
 
-    async getDeviceState(deviceId: string): Promise<string> {
+    async getDeviceState(deviceId: string): Promise<unknown> {
         const response = await fetch(
             `${this.baseUrl}/devices/${deviceId}/state`, {
+            method: 'GET',
+            headers: this.header,
+            signal: AbortSignal.timeout(15000)
+        }
+        );
+
+        const data = await response.json() as {
+            response?: unknown;
+            error?: { code: string; message: string };
+        };
+
+        if (data.error?.code === "1222") return data;
+
+        if (!Array.isArray(data?.response)) {
+            throw new Error("Respuesta inválida del servidor LG");
+        }
+        return data;
+    }
+
+    async getEnergyUsage(deviceId: string): Promise<unknown> {
+        const response = await fetch(
+            //TODO: Terminar
+            `${this.baseUrl}/devices/energy/${deviceId}/usage?period=DAYLY`, {
             method: 'GET',
             headers: this.header,
             signal: AbortSignal.timeout(15000)
@@ -74,12 +97,17 @@ export class LGComunication implements IComunication {
         return data
     }
 
-    getEnergyUsage(deviceId: string): Promise<string> {
-        throw new Error("El método no está implementado.");
-    }
-
-    sendCommand(command: string): Promise<void> {
-        throw new Error("El método no está implementado.");
+    async sendCommand(deviceId: string, command: unknown): Promise<void> {
+        const response = await fetch(
+            `${this.baseUrl}/devices/${deviceId}/control`, {
+            method: 'POST',
+            headers: { ...this.header, "Content-Type": "application/json" },
+            body: JSON.stringify(command),
+            signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) {
+            throw new Error(`Error LG (HTTP ${response.status}): ${await response.text()}`);
+        }
     }
 
     async getDevicesList(): Promise<unknown> {

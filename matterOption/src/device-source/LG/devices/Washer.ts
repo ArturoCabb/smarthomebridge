@@ -1,9 +1,9 @@
 import { ILGDevice } from "../ILGDevice.js";
 
-export type RunState = "SPINING" | "RESERVED" | "ERROR" | "FIRMWARE" | "POWER_OFF" | "END"
-    | "RISING" | "PAUSE" | "SOAKING" | "INITIAL" | "RUNNING" | "DETECTING";
+export type RunState = "SPINNING" | "RESERVED" | "ERROR" | "FIRMWARE" | "POWER_OFF" | "END"
+    | "RINSING" | "PAUSE" | "SOAKING" | "INITIAL" | "RUNNING" | "DETECTING";
 
-export type WasherOperationn = "START" | "STOP" | "POWER_OFF";
+export type WasherOperation = "START" | "STOP" | "POWER_OFF";
 
 interface LGWasherZone {
     location?: { locationName?: string };
@@ -14,7 +14,7 @@ interface LGWasherZone {
         remainMinute?: number;
         totalHour?: number;
         totalMinute?: number;
-        relativeHourToState?: number;
+        relativeHourToStart?: number;
     };
     cycle?: { cycleCount?: number }
 }
@@ -26,12 +26,14 @@ export class Washer implements ILGDevice {
     brand = "LG";
     device_type = "Washer";
     location = "MAIN";
+    online = true;
 
     runState: RunState = "POWER_OFF";
     remoteControlEnabled = false;
     remainingMinutes = 0;
     totalMinutes = 0;
     cycleCount = 0;
+    hourToStart = 0;
 
     constructor(device_name: string, model: string, deviceId: string) {
         this.device_name = device_name;
@@ -40,6 +42,14 @@ export class Washer implements ILGDevice {
     }
 
     update(raw: unknown): void {
+        const { error } = raw as { error?: { code?: string } };
+        this.online = error?.code !== "1222";
+        if (!this.online) {
+            this.runState = "POWER_OFF";
+            this.remainingMinutes = 0;
+            return;
+        }
+
         const body = (raw as { response?: LGWasherZone | LGWasherZone[] }).response
         const zones = Array.isArray(body) ? body : body ? [body] : [];
         const zone = zones.find(z => (z.location?.locationName ?? "MAIN") === this.location);
@@ -56,42 +66,31 @@ export class Washer implements ILGDevice {
     }
 
     isRunning(): boolean {
-        return ["RUNNING", "RINSING", "SPINNING", "SOAKING", "DETECTING"].includes(this.runState);
+        return !["POWER_OFF"].includes(this.runState);
     }
 
-
-    operationCommand(input: object): object {
-        if (typeof input !== "object" || input === null) {
-            throw new Error("El comando debe ser un objeto");
+    operationCommand(washerOperation: WasherOperation): object[] {
+        if (!this.online) throw new Error("La lavadora está dessconectada");
+        this.assertRemoteControl();
+        const location = { locationName: this.location };
+        const commands: object[] = [];
+        if (washerOperation === "START" && this.hourToStart > 0) {
+            commands.push({ location, timer: { relativeHourToStart: this.hourToStart } });
         }
-        const { operation, delayHours } = input as Record<string, unknown>;
+        commands.push({  location, operation: { washerOperationMode: washerOperation} })
+        return commands;
+    }
 
-        if (operation === undefined && delayHours === undefined) {
-            throw new Error("Indica operation, delayHours o ambos");
+    delayStartCommand(hours: number): void {
+        if (!Number.isInteger(hours) || hours < 0 || hours > 19) {
+            throw new Error("Las horas deben ser un entero entre 0 y 19");
         }
-        if (delayHours !== undefined) {
-            if (typeof delayHours !== "number" || !Number.isInteger(delayHours) || delayHours < 0 || delayHours > 19) {
-                throw new Error("delayHours debe ser un entero entre 0 y 19");
-            }
-            if (operation !== undefined && operation !== "START") {
-                throw new Error("El retardo solo tiene sentido con START");
-            }
-        }
+        this.hourToStart = hours
+    }
 
+    private assertRemoteControl(): void {
         if (!this.remoteControlEnabled) {
             throw new Error("Activa el control remoto en la lavadora");
         }
-
-        const location = { locationName: this.location };
-        const commands: object[] = [];
-
-        // primero el retardo y después la operación
-        if (delayHours !== undefined) {
-            commands.push({ location, timer: { relativeHourToStart: delayHours } });
-        }
-        if (operation !== undefined) {
-            commands.push({ location, operation: { washerOperationMode: operation } });
-        }
-        return commands;
     }
 }
