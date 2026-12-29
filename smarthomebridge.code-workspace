@@ -2,7 +2,7 @@
 	"folders": [
 		{
 			"name": "Matter",
-			"path": "./matterOption",
+			"path": "./MatterServer",
 		},
 	],
 	"settings": {
@@ -13,7 +13,7 @@
 			"**/build": true,
 			"**/node_modules": false
 		},
-		"js/ts.tsdk.path": "matterOption/node_modules/typescript",
+		"js/ts.tsdk.path": "MatterServer/node_modules/typescript",
 	},
 	"launch": {
 		"version": "0.2.0",
