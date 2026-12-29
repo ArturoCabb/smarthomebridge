@@ -4,6 +4,7 @@
 
 using Microsoft.CommandPalette.Extensions;
 using Microsoft.CommandPalette.Extensions.Toolkit;
+using System.Diagnostics;
 
 namespace HomeBridgeMatterPaletaDeComandos;
 
@@ -18,8 +19,11 @@ internal sealed partial class HomeBridgeMatterPaletaDeComandosPage : ListPage
 
     public override IListItem[] GetItems()
     {
+        var command = new OpenUrlCommand("https://learn.microsoft.com/windows/powertoys/command-palette/adding-commands");
+        Debug.Write("Debug message from GetItems");
         return [
-            new ListItem(new NoOpCommand()) { Title = "TODO: Implement your extension here" }
+            new ListItem(new NoOpCommand()) { Title = "TODO: Implement your extension here" },
+            new ListItem(command) { Title = "Open the Command Palette documentation"},
         ];
     }
 }
