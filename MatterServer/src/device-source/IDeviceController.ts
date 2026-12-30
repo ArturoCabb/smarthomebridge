@@ -1,0 +1,9 @@
+export type Input = { action?: string; delayHour?: number };
+
+export interface IDeviceController {
+    readonly deviceId: string;
+    refresh(): Promise<void>;
+    execute(input: Input): Promise<void>;
+    snapshot(): object;
+    onChange(listener: () => unknown): void;
+}

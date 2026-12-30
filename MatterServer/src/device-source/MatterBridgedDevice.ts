@@ -20,7 +20,7 @@ export interface DeviceInfo {
  *  - `endpoint`: el Endpoint de Matter con su tipo de dispositivo (foco, enchufe...).
  *  - `bind()`:   qué hacer cuando Apple Home cambia algo (encender, apagar...).
  */
-export abstract class BridgedDevice {
+export abstract class MatterBridgedDevice {
     abstract readonly endpoint: Endpoint;
 
     constructor(readonly info: DeviceInfo) {}
@@ -31,6 +31,10 @@ export abstract class BridgedDevice {
         this.bind();
         console.log(`Dispositivo agregado: ${this.info.name} (${this.info.id})`);
     }
+
+    async update() {}
+
+    async execute(operation: unknown) {}
 
     /** Conecta los eventos de Matter (comandos que llegan desde Apple Home) con la lógica del dispositivo. */
     protected abstract bind(): void;

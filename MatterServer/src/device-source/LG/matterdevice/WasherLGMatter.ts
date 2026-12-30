@@ -9,11 +9,9 @@ import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
 import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
 import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
 
-import type { DeviceSocket } from "../socket/DeviceSocket.js"
-
-import { LGComunication } from "../device-source/LG/LGComunication.js"
-import type { Washer, WasherOperation } from "../device-source/LG/devices/Washer.js";
-import { BridgedDevice } from "./BridgedDevice.js";
+import type { Washer, WasherOperation } from "../devices/Washer.js";
+import { MatterBridgedDevice } from "../../MatterBridgedDevice.js";
+import { IDeviceController } from "../../IDeviceController.js";
 
 const WasherNode = BridgedNodeEndpoint.with(BridgedDeviceBasicInformationServer);
 const MotionSensor = OccupancySensorDevice.with(OccupancySensingServer.with("PassiveInfrared"));;
@@ -27,7 +25,7 @@ const motionSensor = (id: string) => new Endpoint(MotionSensor, {
     },
 });
 
-export class WasherLGMatter extends BridgedDevice {
+export class WasherLGMatter extends MatterBridgedDevice {
     readonly endpoint: Endpoint<typeof WasherNode>;
     private readonly power = new Endpoint(OnOffLightDevice, { id: "power" });
     private readonly remaining = new Endpoint(TemperatureSensorDevice, {
@@ -38,7 +36,7 @@ export class WasherLGMatter extends BridgedDevice {
     private readonly rinsing = motionSensor("rinsing");
     private readonly spinning = motionSensor("spinning");
 
-    constructor(private readonly washer: Washer, private readonly com: LGComunication, private readonly socket: DeviceSocket) {
+    constructor(private readonly washer: Washer, private readonly controller: IDeviceController) {
         // el id de LG es demasiado largo para Matter: usamos un hash corto y estable
         const id = washer.device_id.slice(0, 24);
         super({ id, name: washer.device_name.slice(0, 32) });
@@ -66,19 +64,9 @@ export class WasherLGMatter extends BridgedDevice {
 
     protected bind() { }   // por ahora solo informa
 
-    async startPolling(ms = 10_000) {
-        try {
-            this.washer.update(await this.com.getDeviceState(this.washer.device_id));
-            await this.update();
-        } catch (error) {
-            console.error(`Error consultando ${this.washer.device_name}: `, error);
-        } finally {
-            setTimeout(() => void this.startPolling(ms), ms);
-        }
-    }
 
     /** Copia el estado de la lavadora a Matter */
-    async update() {
+    override async update() {
         const { online, remainingMinutes } = this.washer;
         var running = this.washer.isRunning();
         await this.endpoint.set({ bridgedDeviceBasicInformation: { reachable: online } });
@@ -90,7 +78,11 @@ export class WasherLGMatter extends BridgedDevice {
         })
         await this.rinsing.set({ occupancySensing: { occupancy: { occupied: this.washer.runState === "RINSING" } } });
         await this.spinning.set({ occupancySensing: { occupancy: { occupied: this.washer.runState === "SPINNING" } } });
-        this.socket.broadcast(this.washer);
+        const hours = this.washer.hourToStart;
+        await this.delay.set({
+            onOff: { onOff: hours > 0 },
+            ...(hours > 0 && { levelControl: { currentLevel: Math.round((hours * 254) / 100) } }),
+        });
     }
 
     private async addButton(id: string, operation: WasherOperation) {
@@ -107,15 +99,12 @@ export class WasherLGMatter extends BridgedDevice {
         });
     }
 
-    async execute(operation: WasherOperation) {
+    override async execute(operation: WasherOperation) {
         try {
             if (!["START", "STOP", "POWER_OFF"].includes(operation)) {
                 throw new Error(`Orden no válida: ${operation}`);
             }
-            this.washer.update(await this.com.getDeviceState(this.washer.device_id));
-            for (const command of this.washer.operationCommand(operation)) {
-                await this.com.sendCommand(this.washer.device_id, command);
-            }
+            await this.controller.execute({ action: operation })
             console.log(`Orden enviada: ${operation}`);
         } catch (error) {
             console.error(`No se pudo ejecutar ${operation}:`, error);
@@ -127,7 +116,7 @@ export class WasherLGMatter extends BridgedDevice {
         const { onOff, levelControl } = this.delay.state;
         const percent = Math.round(((levelControl.currentLevel ?? 1) * 100) / 254);
         const hours = onOff.onOff ? Math.min(19, percent) : 0;
-        this.washer.delayStartCommand(hours);
+        void this.controller.execute({ delayHour: hours }).catch(console.error);
         console.log(`Retraso elegido: ${hours} h`);
         if (percent > 19) {
             setImmediate(() => void this.delay.set({ levelControl: { currentLevel: Math.round(19 * 254 / 100) } }));
