@@ -2,7 +2,9 @@ import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } fro
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
 import { LGComunication } from "./device-source/LG/LGComunication.js";
 import { Washer } from "./device-source/LG/devices/Washer.js";
-import { WasherLGMatter } from "./devices/WasherLGDevice.js";
+import { WasherLGMatter } from "./device-source/LG/matterdevice/WasherLGMatter.js";
+import { DeviceSocket } from "./socket/DeviceSocket.js";
+import { LGWasherController } from "./device-source/LG/controller/LGWasherController.js";
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
  * los dispositivos definidos en devices/catalog.ts.
@@ -29,6 +31,7 @@ const server = await ServerNode.create({
 const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
 var devicesList = [];
+const controllers = [];
 var com = new LGComunication(process.env.LG_URL ?? "https://api-aic.lgthinq.com", "MX", process.env.LG_TOKEN ?? "Falta LG_TOKEN", "XawCXQRoT0unkLyNszc3aw", process.env.LG_USER ?? "homebridge-matter-1");
 var lgDevice = await com.getDevicesList();
 for (const d of lgDevice.response) {
@@ -38,13 +41,21 @@ for (const d of lgDevice.response) {
         devicesList.push(washer);
     }
 }
+const socket = new DeviceSocket(8000);
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
-        const washerMatter = new WasherLGMatter(dev, com);
+        const controller = new LGWasherController(dev, com);
+        const washerMatter = new WasherLGMatter(dev, controller);
         await washerMatter.addTo(aggregator);
-        await washerMatter.startPolling();
+        socket.register({ device: dev, execute: command => controller.execute(command) });
+        controller.onChange(async () => {
+            await washerMatter.update();
+            socket.broadcast(dev);
+        });
+        controllers.push(controller);
     }
 }
+controllers.forEach(c => void poll(c));
 server.lifecycle.online.on(() => {
     if (!server.lifecycle.isCommissioned) {
         const { qrPairingCode, manualPairingCode } = server.state.commissioning.pairingCodes;
@@ -60,6 +71,17 @@ server.lifecycle.online.on(() => {
 server.events.commissioning.commissioned.on(() => console.log("¡Puente vinculado correctamente!"));
 // run() arranca el nodo, lo anuncia por mDNS y se queda corriendo hasta que se detenga.
 await server.run();
+async function poll(c) {
+    try {
+        await c.refresh();
+    }
+    catch (error) {
+        console.error(`Error consultando ${c.deviceId}:`, error);
+    }
+    finally {
+        setTimeout(() => void poll(c), 10_000);
+    }
+}
 /*********************************************************************************************************
  * Configuración
  *********************************************************************************************************/

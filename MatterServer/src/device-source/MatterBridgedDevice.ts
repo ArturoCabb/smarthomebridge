@@ -11,6 +11,7 @@ export interface DeviceInfo {
     id: string;
     /** Nombre que se muestra en Apple Home al agregarlo. */
     name: string;
+    serial_number: string;
 }
 
 /**
@@ -20,7 +21,7 @@ export interface DeviceInfo {
  *  - `endpoint`: el Endpoint de Matter con su tipo de dispositivo (foco, enchufe...).
  *  - `bind()`:   qué hacer cuando Apple Home cambia algo (encender, apagar...).
  */
-export abstract class BridgedDevice {
+export abstract class MatterBridgedDevice {
     abstract readonly endpoint: Endpoint;
 
     constructor(readonly info: DeviceInfo) {}
@@ -32,6 +33,10 @@ export abstract class BridgedDevice {
         console.log(`Dispositivo agregado: ${this.info.name} (${this.info.id})`);
     }
 
+    async update() {}
+
+    async execute(operation: unknown) {}
+
     /** Conecta los eventos de Matter (comandos que llegan desde Apple Home) con la lógica del dispositivo. */
     protected abstract bind(): void;
 
@@ -41,7 +46,7 @@ export abstract class BridgedDevice {
             nodeLabel: this.info.name, // nombre principal que ve el usuario
             productName: this.info.name,
             productLabel: this.info.name,
-            serialNumber: this.info.id,
+            serialNumber: this.info.serial_number,
             uniqueId: this.info.id,
             reachable: true, // false = Apple Home lo muestra como "Sin respuesta"
         };

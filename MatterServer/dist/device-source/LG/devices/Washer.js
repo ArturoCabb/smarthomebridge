@@ -6,6 +6,7 @@ export class Washer {
     device_type = "Washer";
     location = "MAIN";
     online = true;
+    id;
     runState = "POWER_OFF";
     remoteControlEnabled = false;
     remainingMinutes = 0;
@@ -16,6 +17,7 @@ export class Washer {
         this.device_name = device_name;
         this.model = model;
         this.device_id = deviceId;
+        this.id = `${this.brand}${this.device_id}`;
     }
     update(raw) {
         const { error } = raw;

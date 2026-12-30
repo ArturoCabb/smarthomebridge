@@ -1,9 +1,12 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
 import { LGComunication, LGDeviceResponse } from "./device-source/LG/LGComunication.js";
-import { Washer } from "./device-source/LG/devices/Washer.js";
-import { IDeviceSkelet } from "./device-source/IDeviceSkeleton.js";
-import { WasherLGMatter } from "./devices/WasherLGDevice.js";
+import { Washer, WasherOperation } from "./device-source/LG/devices/Washer.js";
+import { IDeviceSkeleton } from "./device-source/IDeviceSkeleton.js";
+import { WasherLGMatter } from "./device-source/LG/matterdevice/WasherLGMatter.js";
+import { DeviceSocket } from "./socket/DeviceSocket.js";
+import { IDeviceController, Input } from "./device-source/IDeviceController.js";
+import { LGWasherController } from "./device-source/LG/controller/LGWasherController.js";
 
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
@@ -34,7 +37,8 @@ const server = await ServerNode.create({
 // Los dispositivos puenteados se agregan como hijos de este endpoint.
 const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
-var devicesList: IDeviceSkelet[] = []
+var devicesList: IDeviceSkeleton[] = []
+const controllers: IDeviceController[] = []
 
 var com = new LGComunication(
     process.env.LG_URL ?? "https://api-aic.lgthinq.com",
@@ -43,22 +47,37 @@ var com = new LGComunication(
     "XawCXQRoT0unkLyNszc3aw",
     process.env.LG_USER ?? "homebridge-matter-1",
 )
-var lgDevice = await com.getDevicesList() as LGDeviceResponse;
+var lgDevice = await getDevices();
+
 for (const d of lgDevice.response) {
     if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
-        var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId)
-        washer.update(await com.getDeviceState(washer.device_id))
-        devicesList.push(washer)
+        var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId);
+        try {
+            washer.update(await com.getDeviceState(washer.device_id));
+        } catch (error) {
+            washer.online = false; // la consulta periódica la actualizará
+            console.error(`Sin estado inicial de ${washer.device_name}:`, error);
+        }
+        devicesList.push(washer);
     }
 }
 
+const socket = new DeviceSocket(8000);
+
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
-        const washerMatter = new WasherLGMatter(dev, com);
+        const controller = new LGWasherController(dev, com);
+        const washerMatter = new WasherLGMatter(dev, controller);
         await washerMatter.addTo(aggregator);
-        await washerMatter.startPolling();
+        socket.register({ device: dev, execute: command => controller.execute(command as Input) });
+        controller.onChange(async () => {
+            await washerMatter.update();
+            socket.broadcast(dev);
+        });
+        controllers.push(controller);
     }
 }
+controllers.forEach(c => void poll(c));
 
 server.lifecycle.online.on(() => {
     if (!server.lifecycle.isCommissioned) {
@@ -76,6 +95,24 @@ server.events.commissioning.commissioned.on(() => console.log("¡Puente vinculad
 
 // run() arranca el nodo, lo anuncia por mDNS y se queda corriendo hasta que se detenga.
 await server.run();
+
+async function poll(c: IDeviceController) {
+    try { await c.refresh(); }
+    catch (error) { console.error(`Error consultando ${c.deviceId}:`, error); }
+    finally { setTimeout(() => void poll(c), 10_000); }
+}
+
+// junto a poll()
+async function getDevices(): Promise<LGDeviceResponse> {
+    for (; ;) {
+        try {
+            return await com.getDevicesList() as LGDeviceResponse;
+        } catch (error) {
+            console.error("LG no responde, reintento en 30 s:", error);
+            await new Promise(resolve => setTimeout(resolve, 30_000));
+        }
+    }
+}
 
 /*********************************************************************************************************
  * Configuración

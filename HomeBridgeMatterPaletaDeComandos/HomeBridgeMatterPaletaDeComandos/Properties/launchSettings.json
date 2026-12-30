@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "HomeBridgeMatterPaletaDeComandos (Package)": {
+      "commandName": "MsixPackage",
+      "doNotLaunchApp": true
+    },
+    "HomeBridgeMatterPaletaDeComandos (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

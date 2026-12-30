@@ -27,6 +27,7 @@ export class Washer implements ILGDevice {
     device_type = "Washer";
     location = "MAIN";
     online = true;
+    readonly id: string;
 
     runState: RunState = "POWER_OFF";
     remoteControlEnabled = false;
@@ -39,6 +40,7 @@ export class Washer implements ILGDevice {
         this.device_name = device_name;
         this.model = model;
         this.device_id = deviceId;
+        this.id = `${this.brand}${this.device_id}`;
     }
 
     update(raw: unknown): void {
@@ -63,6 +65,10 @@ export class Washer implements ILGDevice {
             this.remainingMinutes = (t.remainHour ?? 0) * 60 + (t.remainMinute ?? 0);;
             this.totalMinutes = (t.totalHour ?? 0) * 60 + (t.totalMinute ?? 0);
         }
+        // solo si ya está programada: si no, se borraría el retraso elegido antes de Iniciar
+        if (this.runState === "RESERVED" && t?.relativeHourToStart !== undefined) {
+            this.hourToStart = t.relativeHourToStart;
+        }
     }
 
     isRunning(): boolean {
@@ -77,7 +83,7 @@ export class Washer implements ILGDevice {
         if (washerOperation === "START" && this.hourToStart > 0) {
             commands.push({ location, timer: { relativeHourToStart: this.hourToStart } });
         }
-        commands.push({  location, operation: { washerOperationMode: washerOperation} })
+        commands.push({ location, operation: { washerOperationMode: washerOperation } })
         return commands;
     }
 

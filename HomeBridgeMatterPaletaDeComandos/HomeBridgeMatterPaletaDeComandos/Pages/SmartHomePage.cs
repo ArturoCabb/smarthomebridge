@@ -1,0 +1,76 @@
+using System.Collections.Concurrent;
+using System.Linq;
+using HomeBridgeMatterPaletaDeComandos.Devices;
+using Microsoft.CommandPalette.Extensions;
+using Microsoft.CommandPalette.Extensions.Toolkit;
+
+namespace HomeBridgeMatterPaletaDeComandos.Pages
+{
+    /// <summary>Lista de aparatos con panel de detalle.</summary>
+    internal sealed partial class SmartHomePage : ListPage
+    {
+        private readonly SmartHomeClient _client;
+        private readonly ConcurrentDictionary<string, DevicePage> _pages = new();
+
+        public SmartHomePage(SettingsManager settings)
+        {
+            Icon = IconHelpers.FromRelativePath("Assets\\StoreLogo.png");
+            Title = "SmartHome";
+            Name = "Abrir";
+            PlaceholderText = "Buscar aparatos";
+            ShowDetails = true;
+            EmptyContent = new CommandItem(new NoOpCommand()) { Title = "Sin conexión con el puente", Subtitle = "Reintentando..." };
+
+            _client = new SmartHomeClient(() => settings.Token);
+            _client.Updated += (previous, current) =>
+            {
+                if (previous is not null && DeviceKinds.For(current).Alert(previous, current) is { } alert)
+                    Notifications.Show(current.Name, alert);
+
+                RaiseItemsChanged();
+                foreach (var page in _pages.Values) page.Refresh();
+            };
+            _client.Error += message => new ToastStatusMessage(message).Show();
+        }
+
+        public override IListItem[] GetItems() => _client.Devices.Values
+            .OrderBy(d => d.Name)
+            .Select(Item)
+            .ToArray();
+
+        private IListItem Item(Device d)
+        {
+            var kind = DeviceKinds.For(d);
+            var state = kind.State(d);
+            var item = new ListItem(_pages.GetOrAdd(d.Id, id => new DevicePage(_client, id)))
+            {
+                Title = d.Name,
+                Icon = kind.Icon(d),
+                Tags = [new Tag(state) { Foreground = Format.Tag(kind.Color(d)) }, new Tag($"{d.Brand} {d.Type}".Trim())],
+                MoreCommands = kind.Actions(_client, d)
+                    .Where(a => a.Enabled)
+                    .Select(a => (IContextItem)new CommandContextItem(a.Command) { Title = a.Title, Icon = a.Icon })
+                    .ToArray(),
+            };
+
+            var details = new Details
+            {
+                Title = d.Name,
+                Metadata = [
+                    Row("Estado", state),
+                    .. kind.Fields(d).Select(f => Row(f.Label, f.Value)),
+                    Row("Marca", d.Brand),
+                    Row("Tipo", d.Type),
+                    Row("Modelo", d.Model),
+                    Row("Id", d.Id),
+                ],
+            };
+            if (kind.Hero(d) is { } hero) details.HeroImage = hero;
+            item.Details = details;
+            return item;
+        }
+
+        private static DetailsElement Row(string key, string value) =>
+            new() { Key = key, Data = new DetailsLink { Text = value } };
+    }
+}

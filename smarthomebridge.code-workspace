@@ -4,6 +4,14 @@
 			"name": "Matter",
 			"path": "./MatterServer",
 		},
+		{
+			"name": "Extension de paleta de comandos",
+			"path": "./HomeBridgeMatterPaletaDeComandos",
+		},
+		{
+			"name": "Directorio completo",
+			"path": "./",
+		},
 	],
 	"settings": {
 		"files.exclude": {
