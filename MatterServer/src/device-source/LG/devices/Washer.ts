@@ -27,6 +27,7 @@ export class Washer implements ILGDevice {
     device_type = "Washer";
     location = "MAIN";
     online = true;
+    readonly id: string;
 
     runState: RunState = "POWER_OFF";
     remoteControlEnabled = false;
@@ -39,6 +40,7 @@ export class Washer implements ILGDevice {
         this.device_name = device_name;
         this.model = model;
         this.device_id = deviceId;
+        this.id = `${this.brand}${this.device_id}`;
     }
 
     update(raw: unknown): void {

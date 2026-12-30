@@ -21,7 +21,7 @@ export class DeviceSocket {
     }
 
     register(entry: SocketDevice) {
-        this.devices.set(entry.device.device_id, entry);
+        this.devices.set(entry.device.id, entry);
     }
 
     broadcast(device: IDeviceSkeleton) {

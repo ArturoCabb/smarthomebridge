@@ -13,7 +13,7 @@ export class LGWasherController implements IDeviceController {
         this.washer.update(await this.com.getDeviceState(this.deviceId));
         await this.notify();
     }
-    
+
     async execute({ action, delayHour }: Input): Promise<void> {
         if (delayHour !== undefined) this.washer.delayStartCommand(delayHour);
         if (action === undefined) return this.notify();

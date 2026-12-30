@@ -12,7 +12,7 @@ export class DeviceSocket {
         });
     }
     register(entry) {
-        this.devices.set(entry.device.device_id, entry);
+        this.devices.set(entry.device.id, entry);
     }
     broadcast(device) {
         const message = JSON.stringify({ type: "state", device });
