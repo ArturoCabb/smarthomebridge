@@ -13,6 +13,14 @@ internal sealed partial class SettingsManager : JsonSettingsManager
 
     private static string Namespaced(string propertyName) => $"{_namespace}.{propertyName}";
 
+    private readonly TextSetting _token = new(
+        Namespaced(nameof(Token)),
+        "Token del puente",
+        "El mismo valor que WS_TOKEN en el puente",
+        string.Empty);
+
+    public string? Token => _token.Value;
+
     // TODO: Add your settings here. For example:
     // private readonly ToggleSetting _myToggle = new(
     //     Namespaced(nameof(MyToggle)),
@@ -37,6 +45,8 @@ internal sealed partial class SettingsManager : JsonSettingsManager
 
         // TODO: Register your settings here. For example:
         // Settings.Add(_myToggle);
+
+        Settings.Add(_token);
 
         // Load settings from file upon initialization
         LoadSettings();

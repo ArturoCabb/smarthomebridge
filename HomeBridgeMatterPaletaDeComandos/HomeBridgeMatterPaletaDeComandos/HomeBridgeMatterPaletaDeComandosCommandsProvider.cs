@@ -17,11 +17,18 @@ public partial class HomeBridgeMatterPaletaDeComandosCommandsProvider : CommandP
         DisplayName = "Extensión de smarthomebridge para Matter";
         Icon = IconHelpers.FromRelativePath("Assets\\StoreLogo.png");
         _commands = [
-            new CommandItem(new HomeBridgeMatterPaletaDeComandosPage())
+            new CommandItem(new Pages.SmartHomePage(_settingsManager))
             {
                 Title = DisplayName,
-                MoreCommands = [new CommandContextItem(_settingsManager.Settings.SettingsPage)],
-            },
+                MoreCommands = [
+                    new CommandContextItem(_settingsManager.Settings.SettingsPage),
+                    new CommandContextItem(new AnonymousCommand(() => Notifications.Show("Lavadora (prueba)", "Lavado terminado"))
+                    {
+                        Name = "Probar aviso",
+                        Result = CommandResult.KeepOpen(),
+                    }),
+                ],
+            }
         ];
 
         Settings = _settingsManager.Settings;
