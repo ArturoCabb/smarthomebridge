@@ -11,6 +11,7 @@ export interface DeviceInfo {
     id: string;
     /** Nombre que se muestra en Apple Home al agregarlo. */
     name: string;
+    serial_number: string;
 }
 
 /**
@@ -45,7 +46,7 @@ export abstract class MatterBridgedDevice {
             nodeLabel: this.info.name, // nombre principal que ve el usuario
             productName: this.info.name,
             productLabel: this.info.name,
-            serialNumber: this.info.id,
+            serialNumber: this.info.serial_number,
             uniqueId: this.info.id,
             reachable: true, // false = Apple Home lo muestra como "Sin respuesta"
         };

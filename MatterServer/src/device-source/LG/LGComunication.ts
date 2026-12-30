@@ -63,15 +63,16 @@ export class LGComunication implements IComunication {
         }
         );
 
-        const data = await response.json() as {
+        const data = await response.json().catch(() => ({})) as {
             response?: unknown;
             error?: { code: string; message: string };
         };
 
         if (data.error?.code === "1222") return data;
+        if (data.error) throw new Error(`Error LG ${data.error.code}: ${data.error.message}`);
 
-        if (!Array.isArray(data?.response)) {
-            throw new Error("Respuesta inválida del servidor LG");
+        if (!Array.isArray(data.response)) {
+            throw new Error(`Respuesta inválida de LG (HTTP ${response.status})`);
         }
         return data;
     }

@@ -47,12 +47,17 @@ var com = new LGComunication(
     "XawCXQRoT0unkLyNszc3aw",
     process.env.LG_USER ?? "homebridge-matter-1",
 )
-var lgDevice = await com.getDevicesList() as LGDeviceResponse;
+var lgDevice = await getDevices();
 
 for (const d of lgDevice.response) {
     if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
         var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId);
-        washer.update(await com.getDeviceState(washer.device_id));
+        try {
+            washer.update(await com.getDeviceState(washer.device_id));
+        } catch (error) {
+            washer.online = false; // la consulta periódica la actualizará
+            console.error(`Sin estado inicial de ${washer.device_name}:`, error);
+        }
         devicesList.push(washer);
     }
 }
@@ -95,6 +100,18 @@ async function poll(c: IDeviceController) {
     try { await c.refresh(); }
     catch (error) { console.error(`Error consultando ${c.deviceId}:`, error); }
     finally { setTimeout(() => void poll(c), 10_000); }
+}
+
+// junto a poll()
+async function getDevices(): Promise<LGDeviceResponse> {
+    for (; ;) {
+        try {
+            return await com.getDevicesList() as LGDeviceResponse;
+        } catch (error) {
+            console.error("LG no responde, reintento en 30 s:", error);
+            await new Promise(resolve => setTimeout(resolve, 30_000));
+        }
+    }
 }
 
 /*********************************************************************************************************

@@ -65,6 +65,10 @@ export class Washer implements ILGDevice {
             this.remainingMinutes = (t.remainHour ?? 0) * 60 + (t.remainMinute ?? 0);;
             this.totalMinutes = (t.totalHour ?? 0) * 60 + (t.totalMinute ?? 0);
         }
+        // solo si ya está programada: si no, se borraría el retraso elegido antes de Iniciar
+        if (this.runState === "RESERVED" && t?.relativeHourToStart !== undefined) {
+            this.hourToStart = t.relativeHourToStart;
+        }
     }
 
     isRunning(): boolean {
@@ -79,7 +83,7 @@ export class Washer implements ILGDevice {
         if (washerOperation === "START" && this.hourToStart > 0) {
             commands.push({ location, timer: { relativeHourToStart: this.hourToStart } });
         }
-        commands.push({  location, operation: { washerOperationMode: washerOperation} })
+        commands.push({ location, operation: { washerOperationMode: washerOperation } })
         return commands;
     }
 

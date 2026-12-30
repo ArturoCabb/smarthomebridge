@@ -39,7 +39,7 @@ export class WasherLGMatter extends MatterBridgedDevice {
     constructor(private readonly washer: Washer, private readonly controller: IDeviceController) {
         // el id de LG es demasiado largo para Matter: usamos un hash corto y estable
         const id = washer.id.slice(0, 24);
-        super({ id, name: washer.device_name.slice(0, 32) });
+        super({ id, name: washer.device_name.slice(0, 32), serial_number: washer.model });
 
         this.endpoint = new Endpoint(WasherNode, {
             id,
