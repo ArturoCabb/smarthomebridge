@@ -10,14 +10,17 @@ export class DeviceSocket {
     private readonly devices = new Map<string, SocketDevice>();
     private readonly server: WebSocketServer;
 
-    constructor(port: number) {
-        this.server = new WebSocketServer({ host: "127.0.0.1", port });
-        this.server.on("connection", client => {
-            for (const { device } of this.devices.values()) {
-                client.send(JSON.stringify({ type: "state", device}))
-            }
-            client.on("message", data => void this.onMessage(client, data.toString()));
+    constructor(port: number, token?: string, host = token ? "0.0.0.0" : "127.0.0.1") {
+        if (!token && host !== "127.0.0.1") {
+            console.warn(`WebSocket abierto en ${host} sin token: cualquiera en la red puede controlar tus aparatos`);
+        }
+        this.server = new WebSocketServer({
+            port,
+            host,
+            verifyClient: ({ req }: { req: { headers: { authorization?: string } } }) =>
+                !token || req.headers.authorization === `Bearer ${token}`,
         });
+        console.log(`WebSocket escuchando en ${host}:${port}`);
     }
 
     register(entry: SocketDevice) {
@@ -25,13 +28,13 @@ export class DeviceSocket {
     }
 
     broadcast(device: IDeviceSkeleton) {
-        const message = JSON.stringify({ type: "state", device});
+        const message = JSON.stringify({ type: "state", device });
         for (const client of this.server.clients) {
             if (client.readyState === WebSocket.OPEN) client.send(message);
         }
     }
 
-    private async onMessage(client:WebSocket, text: string) {
+    private async onMessage(client: WebSocket, text: string) {
         try {
             const { deviceId, command } = JSON.parse(text);
             const entry = this.devices.get(deviceId);
