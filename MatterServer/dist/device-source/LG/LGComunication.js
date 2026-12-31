@@ -38,30 +38,33 @@ export class LGComunication {
             headers: this.header,
             signal: AbortSignal.timeout(15000)
         });
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (data.error?.code === "1222")
             return data;
-        if (!Array.isArray(data?.response)) {
-            throw new Error("Respuesta inválida del servidor LG");
+        if (data.error)
+            throw new Error(`Error LG ${data.error.code}: ${data.error.message}`);
+        if (!Array.isArray(data.response)) {
+            throw new Error(`Respuesta inválida de LG (HTTP ${response.status})`);
         }
         return data;
     }
     async getEnergyUsage(deviceId) {
-        const response = await fetch(
-        //TODO: Terminar
-        `${this.baseUrl}/devices/energy/${deviceId}/usage?period=DAYLY`, {
+        const now = new Date();
+        const month = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`; // YYYYMM
+        const response = await fetch(`${this.baseUrl}/devices/energy/${deviceId}/usage?property=energyUsage&period=MONTHLY&startDate=${month}&endDate=${month}`, {
             method: 'GET',
             headers: this.header,
             signal: AbortSignal.timeout(15000)
         });
         if (!response.ok) {
-            throw new Error(`Error HTTP al consultar disspositivos ${await response.text()}`);
+            throw new Error(`Error LG (HTTP ${response.status}): ${await response.text()}`);
         }
         const data = await response.json();
-        if (!Array.isArray(data?.response)) {
-            throw new Error("Respuesta inválida del servidor LG");
+        const list = data?.response?.result?.dataList;
+        if (!Array.isArray(list)) {
+            throw new Error(`Respuesta inesperada de LG: ${JSON.stringify(data)}`);
         }
-        return data;
+        return list;
     }
     async sendCommand(deviceId, command) {
         const response = await fetch(`${this.baseUrl}/devices/${deviceId}/control`, {

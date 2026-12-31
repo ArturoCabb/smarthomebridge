@@ -5,13 +5,33 @@ import { Washer, WasherOperation } from "../devices/Washer.js";
 export class LGWasherController implements IDeviceController {
     private listeners: (() => unknown)[] = [];
 
-    constructor(readonly washer: Washer, private readonly com: LGComunication) {}
-    
+    private wasRunning = false;
+    private lastEnergy = 0;
+
+    constructor(readonly washer: Washer, private readonly com: LGComunication) { }
+
     get deviceId() { return this.washer.device_id; }
 
     async refresh(): Promise<void> {
         this.washer.update(await this.com.getDeviceState(this.deviceId));
+        await this.checkEnergy();
         await this.notify();
+    }
+
+    private async checkEnergy() {
+        const running = this.washer.isRunning();
+        const finished = this.wasRunning && !running;
+        this.wasRunning = running;
+        const due = running && Date.now() - this.lastEnergy >= 30 * 60_000;
+        if (!finished && !due) return;
+
+        this.lastEnergy = Date.now();
+        try {
+            this.washer.updateEnergy(await this.com.getEnergyUsage(this.deviceId));
+            console.log(`Energía: hoy ${this.washer.energyTodayWh} Wh, mes ${this.washer.energyMonthWh} Wh`);
+        } catch (error) {
+            console.error("Sin datos de energía:", error);
+        }
     }
 
     async execute({ action, delayHour }: Input): Promise<void> {

@@ -3,6 +3,8 @@ export type Input = {
     delayHour?: number;
     color?: { r: number; g: number; b: number };
     brightness?: number;
+    effect?: number;
+    effectSpeed?: number;
 };
 
 export interface IDeviceController {

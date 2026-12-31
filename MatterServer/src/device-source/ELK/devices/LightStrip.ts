@@ -4,7 +4,9 @@ import type { FoundDevice } from "../../../socket/BluetoothScanner.js";
 export type LightCommand =
     | { action: "ON" | "OFF" }
     | { color: { r: number; g: number; b: number } }
-    | { brightness: number }; // 0 a 100
+    | { brightness: number } // 0 a 100
+    | { effect: number }      // 0x87 a 0x9c
+    | { effectSpeed: number }; // 0 a 100
 
 export class LightStrip implements IDeviceSkeleton {
     readonly id: string;
@@ -20,6 +22,8 @@ export class LightStrip implements IDeviceSkeleton {
     isOn = false;
     color = { r: 255, g: 255, b: 255 };
     brightness = 100;
+    effect = 0; // 0 = ninguno
+    effectSpeed = 50;
 
     constructor(found: FoundDevice) {
         this.brand = found.brand;
@@ -44,14 +48,27 @@ export class LightStrip implements IDeviceSkeleton {
             check(command.brightness, 100);
             return frame(0x04, 0x01, command.brightness, 0x01, 0xff, 0xff, 0x00);
         }
+        else if ("effect" in command) {
+            if (command.effect < 0x87) throw new Error("Efecto no válido");
+            check(command.effect, 0x9c);
+            return frame(0x07, 0x03, command.effect, 0x03, 0xff, 0xff, 0x00);
+        } else if ("effectSpeed" in command) {
+            check(command.effectSpeed, 100);
+            return frame(0x07, 0x02, command.effectSpeed, 0x00, 0x00, 0x00, 0x00);
+        }
         throw new Error("Orden no válida");
     }
 
     /** Se llama solo cuando la tira recibió la orden. */
     apply(command: LightCommand): void {
         if ("action" in command) this.isOn = command.action === "ON";
-        else if ("color" in command) this.color = command.color;
-        else this.brightness = command.brightness;
+        else if ("color" in command) {
+            this.color = command.color;
+            this.effect = 0; // un color fijo quita el efecto
+        }
+        else if ("brightness" in command) this.brightness = command.brightness;
+        else if ("effect" in command) this.effect = command.effect;
+        else this.effectSpeed = command.effectSpeed;
     }
 }
 

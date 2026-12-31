@@ -1,10 +1,16 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
+import { createBluetooth } from "node-ble";
 import { LGComunication } from "./device-source/LG/LGComunication.js";
 import { Washer } from "./device-source/LG/devices/Washer.js";
 import { WasherLGMatter } from "./device-source/LG/matterdevice/WasherLGMatter.js";
 import { DeviceSocket } from "./socket/DeviceSocket.js";
 import { LGWasherController } from "./device-source/LG/controller/LGWasherController.js";
+import { BluetoothScanner } from "./socket/BluetoothScanner.js";
+import { BluetoothComunication } from "./device-source/Bluetooth/BluetoothComunication.js";
+import { LightStrip } from "./device-source/ELK/devices/LightStrip.js";
+import { ELKLightController } from "./device-source/ELK/controller/ELKLightController.js";
+import { LightELKMatter } from "./device-source/ELK/matterdevice/LightELKMatter.js";
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
  * los dispositivos definidos en devices/catalog.ts.
@@ -32,16 +38,25 @@ const aggregator = new Endpoint(AggregatorEndpoint, { id: "aggregator" });
 await server.add(aggregator);
 var devicesList = [];
 const controllers = [];
+const socket = new DeviceSocket(8000);
+await addLights();
 var com = new LGComunication(process.env.LG_URL ?? "https://api-aic.lgthinq.com", "MX", process.env.LG_TOKEN ?? "Falta LG_TOKEN", "XawCXQRoT0unkLyNszc3aw", process.env.LG_USER ?? "homebridge-matter-1");
-var lgDevice = await com.getDevicesList();
+// Listo
+var lgDevice = await getDevices();
 for (const d of lgDevice.response) {
     if (d.deviceInfo.deviceType.includes("DEVICE_WASHER")) {
         var washer = new Washer(d.deviceInfo.alias, d.deviceInfo.modelName, d.deviceId);
-        washer.update(await com.getDeviceState(washer.device_id));
+        try {
+            console.log("Energía:", await com.getEnergyUsage(washer.device_id).catch(e => e.message));
+            washer.update(await com.getDeviceState(washer.device_id));
+        }
+        catch (error) {
+            washer.online = false; // la consulta periódica la actualizará
+            console.error(`Sin estado inicial de ${washer.device_name}:`, error);
+        }
         devicesList.push(washer);
     }
 }
-const socket = new DeviceSocket(8000);
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
         const controller = new LGWasherController(dev, com);
@@ -53,6 +68,7 @@ for (const dev of devicesList) {
             socket.broadcast(dev);
         });
         controllers.push(controller);
+        void pollEnergy(controller);
     }
 }
 controllers.forEach(c => void poll(c));
@@ -71,6 +87,29 @@ server.lifecycle.online.on(() => {
 server.events.commissioning.commissioned.on(() => console.log("¡Puente vinculado correctamente!"));
 // run() arranca el nodo, lo anuncia por mDNS y se queda corriendo hasta que se detenga.
 await server.run();
+async function addLights() {
+    try {
+        const { bluetooth } = createBluetooth();
+        const adapter = await bluetooth.defaultAdapter();
+        const ble = new BluetoothComunication(adapter);
+        const scanner = new BluetoothScanner(adapter, process.env.BLE_DEVICES ?? "");
+        for (const found of await scanner.scan()) {
+            const light = new LightStrip(found);
+            const controller = new ELKLightController(light, ble);
+            const matter = new LightELKMatter(light, controller);
+            await matter.addTo(aggregator);
+            socket.register({ device: light, execute: command => controller.execute(command) });
+            controller.onChange(async () => {
+                await matter.update();
+                socket.broadcast(light);
+            });
+            socket.broadcast(light);
+        }
+    }
+    catch (error) {
+        console.error("Bluetooth no disponible:", error);
+    }
+}
 async function poll(c) {
     try {
         await c.refresh();
@@ -80,6 +119,30 @@ async function poll(c) {
     }
     finally {
         setTimeout(() => void poll(c), 10_000);
+    }
+}
+// junto a poll()
+async function getDevices() {
+    for (;;) {
+        try {
+            return await com.getDevicesList();
+        }
+        catch (error) {
+            console.error("LG no responde, reintento en 30 s:", error);
+            await new Promise(resolve => setTimeout(resolve, 30_000));
+        }
+    }
+}
+async function pollEnergy(c) {
+    try {
+        await c.refreshEnergy();
+        console.log(`Energía del mes: ${c.washer.energyMonthWh} Wh`);
+    }
+    catch (error) {
+        console.error(`Sin datos de energía de ${c.deviceId}:`, error);
+    }
+    finally {
+        setTimeout(() => void pollEnergy(c), 60 * 60_000);
     }
 }
 /*********************************************************************************************************

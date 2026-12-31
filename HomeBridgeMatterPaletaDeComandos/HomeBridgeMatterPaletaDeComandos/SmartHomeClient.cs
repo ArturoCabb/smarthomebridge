@@ -13,16 +13,20 @@ namespace HomeBridgeMatterPaletaDeComandos
 {
     internal sealed class SmartHomeClient
     {
+        private readonly Func<Uri> _address;
         private readonly Func<string?> _token;
+        private CancellationTokenSource _restart = new();
         private readonly SemaphoreSlim _sendLock = new(1, 1);
         private ClientWebSocket? _socket;
 
         public ConcurrentDictionary<string, Device> Devices { get; } = new();
         public event Action<Device?, Device>? Updated;
         public event Action<string>? Error;
+        public event Action? Cleared;
 
-        public SmartHomeClient(Func<string?> token)
+        public SmartHomeClient(Func<Uri> address, Func<string?> token)
         {
+            _address = address;
             _token = token;
             _ = Task.Run(RunAsync);
         }
@@ -41,10 +45,15 @@ namespace HomeBridgeMatterPaletaDeComandos
             finally { _sendLock.Release(); }
         }
 
+        /// <summary>Corta la conexión actual y conecta de nuevo con los ajustes vigentes.</summary>
+        public void Reconnect() => Interlocked.Exchange(ref _restart, new CancellationTokenSource()).Cancel();
+
         private async Task RunAsync()
         {
+            Uri? last = null;
             while (true)
             {
+                var restart = _restart.Token;
                 try
                 {
                     using var ws = new ClientWebSocket();
@@ -52,14 +61,22 @@ namespace HomeBridgeMatterPaletaDeComandos
                     if (!string.IsNullOrWhiteSpace(token))
                         ws.Options.SetRequestHeader("Authorization", $"Bearer {token}");
 
-                    await ws.ConnectAsync(new Uri("ws://127.0.0.1:8000"), CancellationToken.None);
+                    var address = _address();
+                    if (last is not null && address != last)
+                    {
+                        Devices.Clear(); // eran de otro puente
+                        Cleared?.Invoke();
+                    }
+                    last = address;
+
+                    await ws.ConnectAsync(address, restart);
                     _socket = ws;
                     var buffer = new byte[4096];
                     using var message = new MemoryStream();
 
                     while (ws.State == WebSocketState.Open)
                     {
-                        var result = await ws.ReceiveAsync(buffer, CancellationToken.None);
+                        var result = await ws.ReceiveAsync(buffer, restart);
                         if (result.MessageType == WebSocketMessageType.Close) break;
                         message.Write(buffer, 0, result.Count);
                         if (!result.EndOfMessage) continue;
@@ -75,7 +92,8 @@ namespace HomeBridgeMatterPaletaDeComandos
                     System.Diagnostics.Debug.WriteLine(ex.Message);
                 }
                 _socket = null;
-                await Task.Delay(3000);   // el puente puede reiniciarse: reconectar
+                // el puente puede reiniciarse: reconectar (WhenAny no lanza si cambian los ajustes)
+                await Task.WhenAny(Task.Delay(3000, restart));
             }
         }
 

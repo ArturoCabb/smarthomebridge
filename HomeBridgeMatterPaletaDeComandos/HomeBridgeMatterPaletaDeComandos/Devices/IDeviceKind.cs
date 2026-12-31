@@ -25,7 +25,7 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
     /// <summary>Aqui se registra cada aparato nuevo. El generico va al final porque acepta todo.</summary>
     internal static class DeviceKinds
     {
-        private static readonly IDeviceKind[] All = [new LgWasher()];
+        private static readonly IDeviceKind[] All = [new LgWasher(), new ElkLightStrip()];
         private static readonly IDeviceKind Unknown = new GenericDevice();
 
         public static IDeviceKind For(Device d)
