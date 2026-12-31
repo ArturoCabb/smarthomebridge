@@ -38,6 +38,7 @@ export class Washer implements ILGDevice {
     hourToStart = 0;
     energyTodayWh = 0;
     energyMonthWh = 0;
+    energyDays: { usedDate: string; energyUsage: number } [] = [];
 
     constructor(device_name: string, model: string, deviceId: string) {
         this.device_name = device_name;
@@ -76,6 +77,7 @@ export class Washer implements ILGDevice {
     }
 
     updateEnergy(list: { usedDate: string; energyUsage: number }[]): void {
+        this.energyDays = list;
         const today = lgDate(new Date());
         const sum = (prefix: string) => list
             .filter(item => item.usedDate.startsWith(prefix))

@@ -10,6 +10,7 @@ import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor
 import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
 
 import type { Washer, WasherOperation } from "../devices/Washer.js";
+import { EnergySensor } from "../../EnergySensor.js";
 import { MatterBridgedDevice } from "../../MatterBridgedDevice.js";
 import { IDeviceController } from "../../IDeviceController.js";
 
@@ -35,6 +36,7 @@ export class WasherLGMatter extends MatterBridgedDevice {
     private readonly delay = new Endpoint(DimmableLightDevice, { id: "delay" });
     private readonly rinsing = motionSensor("rinsing");
     private readonly spinning = motionSensor("spinning");
+    private readonly energy: EnergySensor;
 
     constructor(private readonly washer: Washer, private readonly controller: IDeviceController) {
         // el id de LG es demasiado largo para Matter: usamos un hash corto y estable
@@ -45,6 +47,7 @@ export class WasherLGMatter extends MatterBridgedDevice {
             id,
             bridgedDeviceBasicInformation: this.bridgedBasicInformation(),
         });
+        this.energy = new EnergySensor(id);
     }
 
     override async addTo(aggregator: Endpoint) {
@@ -60,6 +63,7 @@ export class WasherLGMatter extends MatterBridgedDevice {
         this.delay.events.onOff.onOff$Changed.on(() => this.readDelay());
         this.delay.events.levelControl.currentLevel$Changed.on(() => this.readDelay());
         this.readDelay();   // recupera el valor guardado tras reiniciar
+        await this.energy.addTo(this.endpoint);
     }
 
     protected bind() { }   // por ahora solo informa
@@ -83,6 +87,7 @@ export class WasherLGMatter extends MatterBridgedDevice {
             onOff: { onOff: hours > 0 },
             ...(hours > 0 && { levelControl: { currentLevel: Math.round((hours * 254) / 100) } }),
         });
+        await this.energy.add(this.washer.energyDays);
     }
 
     private async addButton(id: string, operation: WasherOperation) {
