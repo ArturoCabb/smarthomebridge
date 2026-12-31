@@ -56,6 +56,7 @@ var com = new LGComunication(
     "XawCXQRoT0unkLyNszc3aw",
     process.env.LG_USER ?? "homebridge-matter-1",
 )
+// Listo
 var lgDevice = await getDevices();
 
 for (const d of lgDevice.response) {
