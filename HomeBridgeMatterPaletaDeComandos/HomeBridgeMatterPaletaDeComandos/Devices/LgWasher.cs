@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json.Nodes;
 using HomeBridgeMatterPaletaDeComandos.Pages;
 using Microsoft.CommandPalette.Extensions.Toolkit;
@@ -17,7 +18,12 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
         private static string RunState(Device d) => d.Text("runState", "POWER_OFF");
         private static bool IsOff(Device d) => !d.Online || RunState(d) == "POWER_OFF";
 
-        public string State(Device d) => !d.Online ? "Desconectada" : RunState(d) switch
+        /// <summary>Lo que LG haya dicho del error; vacío si no dijo nada.</summary>
+        private static string ErrorText(Device d) => d.Text("errorMessage");
+
+        private static bool HasError(Device d) => d.Online && (RunState(d) == "ERROR" || ErrorText(d) != "");
+
+        public string State(Device d) => !d.Online ? "Desconectada" : HasError(d) ? "Error" : RunState(d) switch
         {
             "POWER_OFF" => "Apagada",
             "INITIAL" => "Lista",
@@ -29,13 +35,11 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
             "PAUSE" => "En pausa",
             "RESERVED" => "Programada",
             "END" => "Terminado",
-            "ERROR" => "Error",
             var other => other,
         };
 
-        public string Color(Device d) => IsOff(d) ? Icons.Gray : RunState(d) switch
+        public string Color(Device d) => HasError(d) ? Icons.Red : IsOff(d) ? Icons.Gray : RunState(d) switch
         {
-            "ERROR" => Icons.Red,
             "PAUSE" or "RESERVED" => Icons.Amber,
             "END" or "INITIAL" => Icons.Green,
             _ => Icons.Blue,
@@ -60,8 +64,12 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
         {
             var percent = Percent(d);
             var delay = d.Number("hourToStart");
+            Field[] error = HasError(d)
+                ? [new("Error", ErrorText(d) != "" ? ErrorText(d) : "LG no envió detalles", Icons.Error(), Icons.Red)]
+                : [];
             return
             [
+                .. error,
                 new("Avance", Format.Bar(percent), Icons.Progress(percent, Color(d))),
                 new("Tiempo restante", Format.Time(d.Number("remainingMinutes")), Icons.Delay),
                 new("Consumo de hoy", Consumption(d, "energyTodayWh"), Icons.Energy),
@@ -88,16 +96,32 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
                 new DelayPage(client, d.Id, d.Number("hourToStart")));
         }
 
+        private const int CycleLimit = 30;
+
         public string? Alert(Device previous, Device current)
         {
-            if (RunState(previous) == RunState(current)) return null; // el puente repite el estado en cada consulta
-            return RunState(current) switch
+            // el puente repite el estado en cada consulta: solo se avisa de lo que cambia
+            var changed = RunState(previous) != RunState(current);
+            var state = !changed ? null : RunState(current) switch
             {
                 "RINSING" => "Enjuagando",
                 "SPINNING" => "Centrifugando",
                 "END" => "Lavado terminado",
                 _ => null,
             };
+
+            // el error se avisa al aparecer, y otra vez si LG manda un texto distinto
+            if (HasError(current) && (!HasError(previous) || ErrorText(previous) != ErrorText(current)))
+                state = ErrorText(current) != "" ? $"Error de lavado: {ErrorText(current)}" : "Error de lavado: revisa la lavadora";
+
+            // al llegar al límite, y en cada ciclo nuevo que lo pase
+            var cycles = current.Number("cycleCount");
+            var reminder = cycles >= CycleLimit && cycles > previous.Number("cycleCount")
+                ? $"Van {cycles} ciclos de lavado: conviene limpiar la tina"
+                : null;
+
+            var messages = string.Join(". ", new[] { state, reminder }.Where(m => m is not null));
+            return messages.Length == 0 ? null : messages;
         }
     }
 }

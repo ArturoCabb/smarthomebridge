@@ -10,7 +10,7 @@ services:
     env_file: .env
     volumes:
       - matter-data:/data   # vinculacion con Apple Home; si lo borras hay que vincular de nuevo
-      - /var/run/dbus:/var/run/dbus
+      - /var/run/dbus:/var/run/dbus # Agrega el soporte de bluetooth
     restart: unless-stopped
 
 volumes:
