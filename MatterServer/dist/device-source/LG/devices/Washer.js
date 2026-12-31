@@ -13,6 +13,7 @@ export class Washer {
     totalMinutes = 0;
     cycleCount = 0;
     hourToStart = 0;
+    energyMonthWh = 0;
     constructor(device_name, model, deviceId) {
         this.device_name = device_name;
         this.model = model;
@@ -41,6 +42,13 @@ export class Washer {
             ;
             this.totalMinutes = (t.totalHour ?? 0) * 60 + (t.totalMinute ?? 0);
         }
+        // solo si ya está programada: si no, se borraría el retraso elegido antes de Iniciar
+        if (this.runState === "RESERVED" && t?.relativeHourToStart !== undefined) {
+            this.hourToStart = t.relativeHourToStart;
+        }
+    }
+    updateEnergy(list) {
+        this.energyMonthWh = list.reduce((total, item) => total + item.energyUsage, 0);
     }
     isRunning() {
         return !["POWER_OFF"].includes(this.runState);

@@ -1,4 +1,5 @@
 import { ILGDevice } from "../ILGDevice.js";
+import { lgDate } from "../LGDate.js";
 
 export type RunState = "SPINNING" | "RESERVED" | "ERROR" | "FIRMWARE" | "POWER_OFF" | "END"
     | "RINSING" | "PAUSE" | "SOAKING" | "INITIAL" | "RUNNING" | "DETECTING";
@@ -35,6 +36,8 @@ export class Washer implements ILGDevice {
     totalMinutes = 0;
     cycleCount = 0;
     hourToStart = 0;
+    energyTodayWh = 0;
+    energyMonthWh = 0;
 
     constructor(device_name: string, model: string, deviceId: string) {
         this.device_name = device_name;
@@ -51,6 +54,7 @@ export class Washer implements ILGDevice {
             this.remainingMinutes = 0;
             return;
         }
+
 
         const body = (raw as { response?: LGWasherZone | LGWasherZone[] }).response
         const zones = Array.isArray(body) ? body : body ? [body] : [];
@@ -69,6 +73,15 @@ export class Washer implements ILGDevice {
         if (this.runState === "RESERVED" && t?.relativeHourToStart !== undefined) {
             this.hourToStart = t.relativeHourToStart;
         }
+    }
+
+    updateEnergy(list: { usedDate: string; energyUsage: number }[]): void {
+        const today = lgDate(new Date());
+        const sum = (prefix: string) => list
+            .filter(item => item.usedDate.startsWith(prefix))
+            .reduce((total, item) => total + item.energyUsage, 0);
+        this.energyTodayWh = sum(today);
+        this.energyMonthWh = sum(today.slice(0, 6));
     }
 
     isRunning(): boolean {
