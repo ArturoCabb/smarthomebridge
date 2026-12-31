@@ -1,4 +1,9 @@
-export type Input = { action?: string; delayHour?: number };
+export type Input = {
+    action?: string;
+    delayHour?: number;
+    color?: { r: number; g: number; b: number };
+    brightness?: number;
+};
 
 export interface IDeviceController {
     readonly deviceId: string;

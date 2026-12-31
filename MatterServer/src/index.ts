@@ -1,12 +1,18 @@
 import { Endpoint, Environment, ServerNode, StorageService, Time, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
+import { createBluetooth } from "node-ble";
 import { LGComunication, LGDeviceResponse } from "./device-source/LG/LGComunication.js";
-import { Washer, WasherOperation } from "./device-source/LG/devices/Washer.js";
+import { Washer } from "./device-source/LG/devices/Washer.js";
 import { IDeviceSkeleton } from "./device-source/IDeviceSkeleton.js";
 import { WasherLGMatter } from "./device-source/LG/matterdevice/WasherLGMatter.js";
 import { DeviceSocket } from "./socket/DeviceSocket.js";
 import { IDeviceController, Input } from "./device-source/IDeviceController.js";
 import { LGWasherController } from "./device-source/LG/controller/LGWasherController.js";
+import { BluetoothScanner } from "./socket/BluetoothScanner.js";
+import { BluetoothComunication } from "./device-source/Bluetooth/BluetoothComunication.js";
+import { LightStrip } from "./device-source/ELK/devices/LightStrip.js";
+import { ELKLightController } from "./device-source/ELK/controller/ELKLightController.js";
+import { LightELKMatter } from "./device-source/ELK/matterdevice/LightELKMatter.js";
 
 /**
  * Puente Matter: crea el nodo + el endpoint Aggregator (puente) y le agrega
@@ -40,6 +46,9 @@ await server.add(aggregator);
 var devicesList: IDeviceSkeleton[] = []
 const controllers: IDeviceController[] = []
 
+const socket = new DeviceSocket(8000);
+await addLights();
+
 var com = new LGComunication(
     process.env.LG_URL ?? "https://api-aic.lgthinq.com",
     "MX",
@@ -47,6 +56,7 @@ var com = new LGComunication(
     "XawCXQRoT0unkLyNszc3aw",
     process.env.LG_USER ?? "homebridge-matter-1",
 )
+// Listo
 var lgDevice = await getDevices();
 
 for (const d of lgDevice.response) {
@@ -62,7 +72,6 @@ for (const d of lgDevice.response) {
     }
 }
 
-const socket = new DeviceSocket(8000);
 
 for (const dev of devicesList) {
     if (dev instanceof Washer) {
@@ -95,6 +104,30 @@ server.events.commissioning.commissioned.on(() => console.log("¡Puente vinculad
 
 // run() arranca el nodo, lo anuncia por mDNS y se queda corriendo hasta que se detenga.
 await server.run();
+
+async function addLights() {
+    try {
+        const { bluetooth } = createBluetooth();
+        const adapter = await bluetooth.defaultAdapter();
+        const ble = new BluetoothComunication(adapter);
+        const scanner = new BluetoothScanner(adapter, process.env.BLE_DEVICES ?? "");
+
+        for (const found of await scanner.scan()) {
+            const light = new LightStrip(found);
+            const controller = new ELKLightController(light, ble);
+            const matter = new LightELKMatter(light, controller);
+            await matter.addTo(aggregator);
+            socket.register({ device: light, execute: command => controller.execute(command as Input) });
+            controller.onChange(async () => {
+                await matter.update();
+                socket.broadcast(light);
+            });
+            socket.broadcast(light);
+        }
+    } catch (error) {
+        console.error("Bluetooth no disponible:", error);
+    }
+}
 
 async function poll(c: IDeviceController) {
     try { await c.refresh(); }
