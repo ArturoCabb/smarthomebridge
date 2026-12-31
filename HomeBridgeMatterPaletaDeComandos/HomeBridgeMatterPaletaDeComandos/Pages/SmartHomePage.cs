@@ -19,9 +19,22 @@ namespace HomeBridgeMatterPaletaDeComandos.Pages
             Name = "Abrir";
             PlaceholderText = "Buscar aparatos";
             ShowDetails = true;
-            EmptyContent = new CommandItem(new NoOpCommand()) { Title = "Sin conexión con el puente", Subtitle = "Reintentando..." };
+            var empty = new CommandItem(settings.Settings.SettingsPage) { Title = "Sin conexión con el puente" };
+            void ShowAddress() => empty.Subtitle = $"Reintentando en {settings.BridgeUri.Authority} · Enter para cambiarlo";
+            ShowAddress();
+            EmptyContent = empty;
 
-            _client = new SmartHomeClient(() => settings.Token);
+            _client = new SmartHomeClient(() => settings.BridgeUri, () => settings.Token);
+            settings.Settings.SettingsChanged += (_, _) =>
+            {
+                ShowAddress();
+                _client.Reconnect();
+            };
+            _client.Cleared += () =>
+            {
+                RaiseItemsChanged();
+                foreach (var page in _pages.Values) page.Refresh();
+            };
             _client.Updated += (previous, current) =>
             {
                 if (previous is not null && DeviceKinds.For(current).Alert(previous, current) is { } alert)

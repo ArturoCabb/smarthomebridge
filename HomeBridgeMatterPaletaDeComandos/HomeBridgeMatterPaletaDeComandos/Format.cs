@@ -9,6 +9,8 @@ namespace HomeBridgeMatterPaletaDeComandos
     {
         public static string Time(int minutes) => minutes >= 60 ? $"{minutes / 60} h {minutes % 60} min" : $"{minutes} min";
 
+        public static string Energy(int wattHours) => wattHours >= 1000 ? $"{wattHours / 1000.0:0.##} kWh" : $"{wattHours} Wh";
+
         public static string Bar(int percent)
         {
             var filled = percent / 10;

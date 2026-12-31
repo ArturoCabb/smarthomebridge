@@ -21,6 +21,20 @@ namespace HomeBridgeMatterPaletaDeComandos
         public static readonly IconInfo Delay = new("\uE823");
         public static readonly IconInfo Remote = new("\uE701");
         public static readonly IconInfo Cycles = new("\uE72C");
+        public static readonly IconInfo Energy = new("\uE945");
+        public static readonly IconInfo Brightness = new("\uE706");
+        public static readonly IconInfo Palette = new("\uE790");
+        public static readonly IconInfo Shuffle = new("\uE8B1");
+        public static readonly IconInfo Effects = new("\uE781");
+
+        /// <summary>Cuadro relleno de un color.</summary>
+        public static IconInfo Swatch(string color) => Save(
+            $"<rect x='3' y='3' width='18' height='18' rx='4' fill='{color}' stroke='{Gray}' stroke-width='1'/>");
+
+        /// <summary>Tira de luz, con el color que tiene puesto.</summary>
+        public static IconInfo Strip(string color) => Save(
+            $"<rect x='1' y='8' width='22' height='8' rx='2' fill='none' stroke='{Gray}' stroke-width='1.5'/>" +
+            $"<path d='M5 12h.01 M9.7 12h.01 M14.4 12h.01 M19 12h.01' stroke='{color}' stroke-width='3.5' stroke-linecap='round'/>");
         public static readonly IconInfo Info = new("\uE946");
         public static readonly IconInfo Unknown = new("\uE772");
         public static readonly IconInfo Locked = new("\uE72E");

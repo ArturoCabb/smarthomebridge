@@ -49,6 +49,10 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
                 : Math.Clamp((int)Math.Round(100.0 * (total - d.Number("remainingMinutes")) / total), 0, 100);
         }
 
+        // el puente manda 0 en el mes mientras no ha consultado a LG
+        private static string Consumption(Device d, string field) =>
+            d.Number("energyMonthWh") == 0 ? "Sin datos" : Format.Energy(d.Number(field));
+
         public IconInfo Icon(Device d) => Icons.Washer(Color(d));
         public IconInfo? Hero(Device d) => Icons.Progress(Percent(d), Color(d));
 
@@ -60,6 +64,8 @@ namespace HomeBridgeMatterPaletaDeComandos.Devices
             [
                 new("Avance", Format.Bar(percent), Icons.Progress(percent, Color(d))),
                 new("Tiempo restante", Format.Time(d.Number("remainingMinutes")), Icons.Delay),
+                new("Consumo de hoy", Consumption(d, "energyTodayWh"), Icons.Energy),
+                new("Consumo del mes", Consumption(d, "energyMonthWh"), Icons.Energy),
                 new("Retraso elegido", delay == 0 ? "Sin retraso" : $"{delay} h", Icons.Delay),
                 new("Control remoto", d.Flag("remoteControlEnabled") ? "Activado" : "Desactivado", Icons.Remote),
                 new("Ciclos", d.Number("cycleCount").ToString(CultureInfo.CurrentCulture), Icons.Cycles),
