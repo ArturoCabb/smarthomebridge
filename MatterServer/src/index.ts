@@ -46,7 +46,7 @@ await server.add(aggregator);
 var devicesList: IDeviceSkeleton[] = []
 const controllers: IDeviceController[] = []
 
-const socket = new DeviceSocket(8000);
+const socket = new DeviceSocket(8000, process.env.WS_TOKEN, process.env.WS_HOST || undefined);
 await addLights();
 
 var com = new LGComunication(
