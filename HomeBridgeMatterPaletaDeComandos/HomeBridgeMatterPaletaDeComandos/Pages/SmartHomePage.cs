@@ -71,7 +71,7 @@ namespace HomeBridgeMatterPaletaDeComandos.Pages
                 Title = d.Name,
                 Metadata = [
                     Row("Estado", state),
-                    .. kind.Fields(d).Select(f => Row(f.Label, f.Value)),
+                    .. kind.Fields(d).Select(f => f.Color is null ? Row(f.Label, f.Value) : ColorRow(f.Label, f.Value, f.Color)),
                     Row("Marca", d.Brand),
                     Row("Tipo", d.Type),
                     Row("Modelo", d.Model),
@@ -82,6 +82,10 @@ namespace HomeBridgeMatterPaletaDeComandos.Pages
             item.Details = details;
             return item;
         }
+
+        // el panel solo admite color en las etiquetas
+        private static DetailsElement ColorRow(string key, string value, string color) =>
+            new() { Key = key, Data = new DetailsTags { Tags = [new Tag(value) { Foreground = Format.Tag(color) }] } };
 
         private static DetailsElement Row(string key, string value) =>
             new() { Key = key, Data = new DetailsLink { Text = value } };

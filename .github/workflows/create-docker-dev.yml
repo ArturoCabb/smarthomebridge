@@ -1,13 +1,13 @@
-name: Docker Image CI
+name: Docker Image Canary
 
 # Detener actions de commits viejos
-concurrency: 
+concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   push:
-    branches: [ "dev" ]
+    tags: [ "v*-canary*" ]   # por ejemplo v2.2.0-canary.1
 
 env:
   IMAGE_NAME: smarthomebridge
@@ -23,7 +23,7 @@ jobs:
 
     steps:
     - name: Checkout the repository
-      uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       with:
         fetch-depth: 0
     - name: Set up QEMU
@@ -41,13 +41,13 @@ jobs:
       uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
       with:
         images: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+        # es una imagen de desarrollo: nunca debe quedar como "latest"
+        flavor: |
+          latest=false
         tags: |
-          type=ref,event=branch
-          type=semver,pattern={{version}},prefix=v,suffix=beta
+          type=semver,pattern={{version}}
+          type=raw,value=canary
           type=sha,prefix=sha-,suffix=,format=short
-          type=raw,value=latest,enable={{is_default_branch}}
-          org.opencontainers.image.version=${{ github.ref_name }}
-          org.opencontainers.image.revision=${{ github.sha }}
     - name: Build and push Docker image
       uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25
       with:
@@ -57,3 +57,4 @@ jobs:
         sbom: false
         push: true
         tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}

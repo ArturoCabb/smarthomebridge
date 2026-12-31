@@ -27,6 +27,10 @@ namespace HomeBridgeMatterPaletaDeComandos
         public static readonly IconInfo Shuffle = new("\uE8B1");
         public static readonly IconInfo Effects = new("\uE781");
 
+        /// <summary>Triángulo rojo de error.</summary>
+        public static IconInfo Error() => Save(
+            $"<path d='M12 3 22 20H2z M12 10v4 M12 17h.01' fill='none' stroke='{Red}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>");
+
         /// <summary>Cuadro relleno de un color.</summary>
         public static IconInfo Swatch(string color) => Save(
             $"<rect x='3' y='3' width='18' height='18' rx='4' fill='{color}' stroke='{Gray}' stroke-width='1'/>");

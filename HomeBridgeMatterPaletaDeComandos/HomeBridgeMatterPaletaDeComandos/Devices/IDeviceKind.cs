@@ -5,7 +5,8 @@ using Microsoft.CommandPalette.Extensions.Toolkit;
 namespace HomeBridgeMatterPaletaDeComandos.Devices
 {
     /// <summary>Un dato del aparato: se ve en el panel y como mosaico.</summary>
-    internal sealed record Field(string Label, string Value, IconInfo Icon);
+    /// <remarks>Con Color (#RRGGBB) el valor se resalta en el panel.</remarks>
+    internal sealed record Field(string Label, string Value, IconInfo Icon, string? Color = null);
 
     /// <summary>Como se pinta y se controla una marca y tipo de aparato.</summary>
     internal interface IDeviceKind
