@@ -17,7 +17,9 @@ const LightNode = ExtendedColorLightDevice.with(
 
 export class LightELKMatter extends MatterBridgedDevice {
     readonly endpoint: Endpoint<typeof LightNode>;
-    private colorTimer?: NodeJS.Timeout;
+    private timer?: NodeJS.Timeout;
+    private sending = false;
+    private again = false;
 
     constructor(private readonly light: LightStrip, private readonly controller: IDeviceController) {
         const id = createHash("md5").update(light.id).digest("hex"); // 32 caracteres
@@ -40,30 +42,21 @@ export class LightELKMatter extends MatterBridgedDevice {
 
     protected bind() {
         const { onOff, levelControl, colorControl } = this.endpoint.events;
-
-        // si el valor ya es el del modelo, lo puso update(): no es una orden
-        onOff.onOff$Changed.on(on => {
-            if (on !== this.light.isOn) this.send({ action: on ? "ON" : "OFF" });
-        });
-        levelControl.currentLevel$Changed.on(level => {
-            const brightness = Math.round(((level ?? 254) * 100) / 254);
-            if (brightness !== this.light.brightness) this.send({ brightness });
-        });
-
-        // tono y saturación llegan por separado: se espera un momento y se manda un solo color
-        const later = () => {
-            clearTimeout(this.colorTimer);
-            this.colorTimer = setTimeout(() => this.sendColor(), 150);
-        };
-        colorControl.currentHue$Changed.on(later);
-        colorControl.currentSaturation$Changed.on(later);
-        colorControl.currentX$Changed.on(later);
-        colorControl.currentY$Changed.on(later);
-        colorControl.colorTemperatureMireds$Changed.on(later);
+        const changed = () => this.schedule();
+        onOff.onOff$Changed.on(changed);
+        levelControl.currentLevel$Changed.on(changed);
+        colorControl.currentHue$Changed.on(changed);
+        colorControl.currentSaturation$Changed.on(changed);
+        colorControl.currentX$Changed.on(changed);
+        colorControl.currentY$Changed.on(changed);
+        colorControl.colorTemperatureMireds$Changed.on(changed);
     }
 
     /** Copia el estado del modelo a Matter (por ejemplo, tras un cambio desde la extensión). */
     override async update() {
+        // si Home está pidiendo algo, Matter va por delante: no se le pisa
+        if (this.timer || this.sending) return;
+
         // "reachable" no se toca: sin respuesta, Apple Home no dejaría reintentar
         const changes = {
             onOff: { onOff: this.light.isOn },
@@ -82,6 +75,51 @@ export class LightELKMatter extends MatterBridgedDevice {
         });
     }
 
+    /** Espera a que los cambios se calmen y los manda juntos. */
+    private schedule() {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => void this.sync(), 300);
+    }
+
+    private async sync() {
+        this.timer = undefined;
+        if (this.sending) {
+            this.again = true; // llegaron cambios mientras se enviaba
+            return;
+        }
+        const input = this.differences();
+        if (Object.keys(input).length === 0) return;
+
+        this.sending = true;
+        console.log(`${this.info.name}: Home pide ${JSON.stringify(input)}`);
+        try {
+            await this.controller.execute(input);
+        } catch (error) {
+            console.error(`No se pudo cambiar ${this.info.name}:`, error);
+        }
+        this.sending = false;
+
+        // solo se repite si hubo cambios nuevos; si no, Matter vuelve a lo que sí se envió
+        if (this.again) {
+            this.again = false;
+            this.schedule();
+        } else {
+            await this.update();
+        }
+    }
+
+    /** Lo que Matter tiene distinto de la tira. */
+    private differences(): Input {
+        const { onOff, levelControl } = this.endpoint.state;
+        const input: Input = {};
+        if (onOff.onOff !== this.light.isOn) input.action = onOff.onOff ? "ON" : "OFF";
+        const brightness = Math.round(((levelControl.currentLevel ?? 254) * 100) / 254);
+        if (brightness !== this.light.brightness) input.brightness = brightness;
+        const color = this.matterColor();
+        if (!isClose(color, this.light.color)) input.color = color;
+        return input;
+    }
+
     /** El color que Matter tiene ahora, según cómo se eligió. */
     private matterColor(): Rgb {
         const c = this.endpoint.state.colorControl;
@@ -90,18 +128,6 @@ export class LightELKMatter extends MatterBridgedDevice {
             case ColorControl.ColorMode.ColorTemperatureMireds: return fromMireds(c.colorTemperatureMireds);
             default: return fromHueSaturation(c.currentHue, c.currentSaturation);
         }
-    }
-
-    private sendColor() {
-        const color = this.matterColor();
-        if (!isClose(color, this.light.color)) this.send({ color });
-    }
-
-    private send(input: Input) {
-        void this.controller.execute(input).catch(async error => {
-            console.error(`No se pudo cambiar ${this.info.name}:`, error);
-            await this.update(); // volver a lo último que sí se envió
-        });
     }
 }
 
