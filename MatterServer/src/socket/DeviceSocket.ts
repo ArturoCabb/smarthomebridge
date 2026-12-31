@@ -20,6 +20,12 @@ export class DeviceSocket {
             verifyClient: ({ req }: { req: { headers: { authorization?: string } } }) =>
                 !token || req.headers.authorization === `Bearer ${token}`,
         });
+        this.server.on("connection", client => {
+            for (const { device } of this.devices.values()) {
+                client.send(JSON.stringify({ type: "state", device }));
+            }
+            client.on("message", data => void this.onMessage(client, data.toString()));
+        });
         console.log(`WebSocket escuchando en ${host}:${port}`);
     }
 

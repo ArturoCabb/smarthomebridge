@@ -17,7 +17,8 @@ interface LGWasherZone {
         totalMinute?: number;
         relativeHourToStart?: number;
     };
-    cycle?: { cycleCount?: number }
+    cycle?: { cycleCount?: number };
+    error?: unknown;
 }
 
 export class Washer implements ILGDevice {
@@ -38,7 +39,8 @@ export class Washer implements ILGDevice {
     hourToStart = 0;
     energyTodayWh = 0;
     energyMonthWh = 0;
-    energyDays: { usedDate: string; energyUsage: number } [] = [];
+    energyDays: { usedDate: string; energyUsage: number }[] = [];
+    errorMessage = "";
 
     constructor(device_name: string, model: string, deviceId: string) {
         this.device_name = device_name;
@@ -53,6 +55,7 @@ export class Washer implements ILGDevice {
         if (!this.online) {
             this.runState = "POWER_OFF";
             this.remainingMinutes = 0;
+            this.errorMessage = "";
             return;
         }
 
@@ -63,6 +66,7 @@ export class Washer implements ILGDevice {
         if (!zone) return
 
         this.runState = zone.runState?.currentState ?? this.runState;
+        this.errorMessage = typeof zone.error === "string" ? zone.error : "";
         this.remoteControlEnabled = zone.remoteControlEnable?.remoteControlEnabled ?? this.remoteControlEnabled;
         this.cycleCount = zone.cycle?.cycleCount ?? this.cycleCount;
         const t = zone.timer;
